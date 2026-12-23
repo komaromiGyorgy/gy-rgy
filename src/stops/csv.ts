@@ -1,0 +1,79 @@
+import { readFile } from 'node:fs/promises';
+import { byId } from '../damage.ts';
+import type { Person } from '../people.ts';
+import type { Stop } from '../run.ts';
+
+export interface CsvOptions {
+  /** Where to download the list from. */
+  path?: string;
+  /** Or the file it was written to. */
+  file?: string;
+}
+
+/** Rows of cells, as in RFC 4180. The separator is whichever of , ; and tab the first line uses most. */
+export function parseCsv(text: string): string[][] {
+  const first = text.split('\n', 1)[0];
+  const [separator] = [',', ';', '\t'].sort((a, b) => first.split(b).length - first.split(a).length);
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') cell += text[++i];
+      else quoted = false;
+    } else if (c === '"' && !cell) quoted = true;
+    else if (c === separator) {
+      row.push(cell);
+      cell = '';
+    } else if (c === '\n') {
+      rows.push([...row, cell.replace(/\r$/, '')]);
+      row = [];
+      cell = '';
+    } else cell += c;
+  }
+  if (cell || row.length) rows.push([...row, cell]);
+  return rows;
+}
+
+/** The cells that hold this person's name: by the column headings, or all but the address and number. */
+function nameIn(rows: string[][], person: Person): string | null {
+  const [header = [], ...body] = rows;
+  const row = body.find((cells) => cells.includes(person.email)) ?? body.find((cells) => cells.includes(person.id));
+  if (!row) return null;
+  for (const heading of [/^(full[ _-]?)?name$/i, /^((first|last|given|family|sur|middle)[ _-]?name|given|family)$/i]) {
+    const columns = row.filter((_, i) => heading.test(header[i]?.trim() ?? ''));
+    if (columns.length) return columns.join(' ');
+  }
+  return row.filter((cell) => cell !== person.email && cell !== person.id).join('\n');
+}
+
+function isUtf8(bytes: Buffer): boolean {
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function csv(title: string, options: CsvOptions): Stop {
+  if (!options.path === !options.file) throw new Error('csv() needs a path or a file, not both');
+  return {
+    title,
+    async read(person, run) {
+      const bytes = options.path ? await run.get(options.path) : await readFile(options.file!);
+      const marked = bytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf]));
+      const all = new TextDecoder('utf-8').decode(bytes);
+      const named = nameIn(parseCsv(all), person);
+      const text = named ?? all;
+      const reading = { text, document: named === null };
+      if (!isUtf8(bytes)) return { ...reading, notes: ['The file is not UTF-8.'] };
+      const [excel] = byId('utf8-as-1250').apply(text);
+      if (marked || !excel || text.includes('\n')) return reading;
+      return { ...reading, notes: [`Excel on a Hungarian Windows opens this as ${excel}, because the file has no byte order mark.`] };
+    },
+  };
+}

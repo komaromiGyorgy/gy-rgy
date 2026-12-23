@@ -1,24 +1,70 @@
 #!/usr/bin/env node
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { damages } from './damage.ts';
 import { explain } from './explain.ts';
-import { why } from './report/text.ts';
+import { report, whole, why } from './report/text.ts';
+import { run, type Config } from './run.ts';
 
 const usage = `Usage:
-  gy-rgy why "<right name>" "<what came out>"`;
+  gy-rgy run [config] [--names "Name,Name"] [--json]
+  gy-rgy why "<right name>" "<what came out>"
 
-function main(args: string[]): number {
-  const [command, ...rest] = args;
+The config is gy-rgy.config.js unless another file is named.
+Exit code: 0 every name came out whole, 1 something broke, 2 wrong usage or a stop that could not be read.`;
+
+class Usage extends Error {}
+
+async function load(file: string): Promise<Config> {
+  let config: Config;
+  try {
+    config = (await import(pathToFileURL(resolve(file)).href)).default;
+  } catch (error) {
+    throw new Usage(`could not load ${file}: ${(error as Error).message.split('\n')[0]}`);
+  }
+  if (typeof config?.url !== 'string' || !URL.canParse(config.url) || !config.stops?.length) {
+    throw new Usage(`${file} has to export default { url, stops }`);
+  }
+  return config;
+}
+
+async function runCommand(args: string[]): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { names: { type: 'string' }, json: { type: 'boolean' } },
+  });
+  if (positionals.length > 1) throw new Usage('run takes one config file');
+  const config = await load(positionals[0] ?? 'gy-rgy.config.js');
+  const names = values.names?.split(',').map((name) => name.trim()).filter(Boolean);
+  const results = await run(names ? { ...config, names } : config);
+  console.log(values.json ? JSON.stringify(results, null, 2) : report(results, damages));
+  if (results.some((r) => r.stops.some((s) => s.error))) return 2;
+  return results.every(whole) ? 0 : 1;
+}
+
+async function main([command, ...rest]: string[]): Promise<number> {
   if (command === '--help' || command === '-h') {
     console.log(usage);
     return 0;
   }
+  if (command === 'run') return runCommand(rest);
   if (command === 'why' && rest.length === 2) {
     const [right, seen] = rest;
     const found = explain(right, seen);
     console.log(why(right, found));
     return found && !found.steps.length ? 0 : 1;
   }
-  console.error(usage);
-  return 2;
+  throw new Usage('');
 }
 
-process.exitCode = main(process.argv.slice(2));
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  const known = error instanceof Usage || (error as NodeJS.ErrnoException).code?.startsWith('ERR_PARSE_ARGS');
+  if (!known) throw error;
+  const message = (error as Error).message;
+  console.error(message ? `${message}\n\n${usage}` : usage);
+  process.exitCode = 2;
+}

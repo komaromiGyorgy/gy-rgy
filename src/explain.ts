@@ -140,7 +140,8 @@ function places(text: string, form: string): number[] {
 function tooWeak(name: string, form: Form): boolean {
   const text = form.text;
   if (text.length < 2 || !text.trim()) return true;
-  if (!joins.test(text) && !/^[?\uFFFD ]+$/.test(text)) return true;
+  // Two punctuation marks can be anything, unless they are what stands for a lost letter.
+  if (!joins.test(text) && Array.from(text).length < 3 && !/^[?\uFFFD]+$/.test(text)) return true;
   if (!form.steps.some((step) => step.id === 'cut')) return false;
   if (` ${name} `.includes(` ${text} `)) return true;
   const length = letters(name).length;

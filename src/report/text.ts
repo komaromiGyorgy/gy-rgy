@@ -1,6 +1,7 @@
 // What happened, in words. Nothing here needs Node, so the report and the page use it too.
 import { central, encode, letters, western, type Damage } from '../damage.ts';
 import { trace, type Explanation } from '../explain.ts';
+import type { Result } from '../run.ts';
 
 const utf8 = new TextEncoder();
 const hex = (number: number, width = 2) => number.toString(16).toUpperCase().padStart(width, '0');
@@ -107,4 +108,53 @@ export function why(right: string, found: Explanation | null): string {
     return [`${i ? 'Then: ' : ''}${step.title}.`, line && visible(line), step.what, fixLine(step)]
       .filter(Boolean).join('\n');
   }).join('\n\n');
+}
+
+/** A name came out whole when every stop read it letter for letter. */
+export const whole = (result: Result) => result.stops.every((stop) => stop.seen === result.person.name);
+
+export function headline(results: Result[]): string {
+  return `${results.filter(whole).length} of ${results.length} ${results.length === 1 ? 'name' : 'names'} came out whole`;
+}
+
+const columns = (text: string, width: number) => text + ' '.repeat(Math.max(2, width - Array.from(text).length));
+
+/** The answer of `gy-rgy run`: each name with the stops that broke it, then each fault once with its fix. */
+export function report(results: Result[], damages: Damage[]): string {
+  const out = [headline(results) + '.'];
+  const faults = new Map<string, { stop: string; step: string; names: number }>();
+  const notes = new Map<string, { first: string; names: number }>();
+  const titles = results.flatMap((r) => r.stops.map((s) => s.title.length));
+  const stopWidth = Math.max(0, ...titles) + 2;
+  for (const result of results) {
+    const lines: string[] = [];
+    for (const stop of result.stops) {
+      for (const note of stop.notes.filter((n) => n !== 'not found')) {
+        const known = notes.get(stop.title) ?? { first: note, names: 0 };
+        notes.set(stop.title, { ...known, names: known.names + 1 });
+      }
+      if (stop.seen === result.person.name) continue;
+      for (const { id } of stop.steps) {
+        const fault = faults.get(`${stop.title}\n${id}`) ?? { stop: stop.title, step: id, names: 0 };
+        faults.set(`${stop.title}\n${id}`, { ...fault, names: fault.names + 1 });
+      }
+      const said = stop.error ? `could not be read: ${stop.error}`
+        : stop.seen === null ? 'not found'
+        : columns(visible(stop.seen), 24) + (stop.steps.map((s) => s.title).join(', then ') || 'no known damage gives this');
+      lines.push(`  ${columns(stop.title, stopWidth)}${said}`);
+    }
+    out.push('', visible(result.person.name) + (lines.length ? '' : '  whole at every stop'), ...lines);
+  }
+  if (faults.size) out.push('', 'What to fix');
+  for (const fault of faults.values()) {
+    const damage = damages.find((d) => d.id === fault.step)!;
+    const count = `${fault.names} ${fault.names === 1 ? 'name' : 'names'}`;
+    out.push(`  ${fault.stop}: ${damage.title} (${count})`, `    ${fixLine(damage)}`);
+  }
+  if (notes.size) out.push('', 'Notes');
+  for (const [stop, note] of notes) {
+    const more = note.names > 1 ? ` The same goes for ${note.names - 1} more.` : '';
+    out.push(`  ${stop}: ${visible(note.first)}${more}`);
+  }
+  return out.join('\n');
 }
