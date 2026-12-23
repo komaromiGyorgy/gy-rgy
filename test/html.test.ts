@@ -10,7 +10,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { byId, damages } from '../src/damage.ts';
 import { people, person, type Person } from '../src/people.ts';
 import { html } from '../src/report/html.ts';
-import { columnWidth, width } from '../src/report/row.ts';
+import { columnWidth, letter, width } from '../src/report/row.ts';
 import { judge, type Result } from '../src/run.ts';
 
 const bad = (name: string, id: string) => byId(id).apply(name)[0] ?? name;
@@ -121,6 +121,19 @@ describe('in a browser', () => {
     assert.equal(await row.locator('details[open]').count(), 1);
     assert.deepEqual(await places(), closed);
     await row.locator('summary').click();
+  });
+
+  test('a name written right to left is one piece, so its letters keep their order', () => {
+    const seen = bad('محمد علي', 'utf8-as-1252');
+    const arabic = html([{ person: person('محمد علي', 'علي', 'محمد', 'Asked for', 'x.', 13), stops: [
+      { title: 'API', ...judge('محمد علي', { text: 'محمد علي' }) }, { title: 'Mail', ...judge('محمد علي', { text: seen }) }] }]);
+    assert.match(arabic, /<tr role="row" class="whole">.*<td role="cell" class="one text" translate="no">محمد علي<\/td>/);
+    assert.match(arabic, /UTF-8 read as Windows-1252/);
+    assert.doesNotMatch(arabic, /<td role="cell" class="l/);
+  });
+
+  test('a space that only looks like one is shown by its number', () => {
+    assert.match(letter({ right: ' ', seen: '\xa0' }), /<span class="got" aria-hidden="true">&lt;A0&gt;<\/span>.*The space came out as &lt;A0&gt;/);
   });
 
   test('a column is as wide as the number shown for an unseen letter', () => {

@@ -10,9 +10,12 @@ export const escape = (text: string) =>
 
 const shown = (text: string) => escape(visible(text));
 
+// Hebrew, Arabic and their neighbours: set letter by letter from the left, a name would stand backwards.
+const rightToLeft = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
+
 /** The cells under the right letters, or null when the two have too different a shape to line up. */
 export function lineUp(right: string, seen: string, steps: string[]): Cell[] | null {
-  if (steps.some((id) => ['slug', 'url-codes', 'mail-word', 'order'].includes(id))) return null;
+  if (steps.some((id) => ['slug', 'url-codes', 'mail-word', 'order'].includes(id)) || rightToLeft.test(right)) return null;
   const cells = align(right, seen);
   const same = cells.filter((cell) => cell.right === cell.seen).length;
   // PDF text that is out of step holds other letters, not these letters broken, until the font ends the run.
@@ -43,7 +46,7 @@ export const broken = (cell: Cell) => cell.right !== cell.seen;
 /** The inside of one cell: the letter, and if it broke, the correction above it and a caret below. */
 export function letter(cell: Cell): string {
   if (!broken(cell)) return `<span class="got">${cell.seen === ' ' ? '&nbsp;' : shown(cell.seen)}</span>`;
-  const got = cell.seen.trim() || /\p{Cc}/u.test(cell.seen) ? shown(drawn(cell)) : '&nbsp;';
+  const got = visible(cell.seen).trim() ? shown(drawn(cell)) : '&nbsp;';
   return `<span class="fix" aria-hidden="true">${cell.right === ' ' ? '\u2423' : shown(cell.right)}</span>` +
     `<span class="got" aria-hidden="true">${got}</span><span class="caret" aria-hidden="true"></span>` +
     `<span class="sr">${escape(spoken(cell))}</span>`;

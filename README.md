@@ -180,7 +180,7 @@ The byte tables are not typed in: they are what `TextDecoder` says about each of
 - Names longer than 60 characters are explained with two steps at most, longer than 200 with one.
 - `page()` is not a full HTML parser. An element that is never closed can swallow what follows it.
 - With `--names`, the last word is taken to be the family name.
-- Names written right to left have not been tried.
+- Names written right to left are shown in one piece, not letter by letter. Only one, in Arabic, has been tried.
 
 ## How this was made
 
