@@ -3,6 +3,8 @@
 gy-rgy types real names into your software, follows them through the API, the e-mail, the CSV and the PDF, and shows the step where each one broke, and why.
 The name of the project is what a careless slug function makes of György.
 
+To ask about a single name you need no setup: [What happened to this name?](https://komaromigyorgy.github.io/gy-rgy/)
+
 ![The top of the demo report: two names, one row for each stop, broken letters marked like a proofreader's corrections](docs/report.png)
 
 The demo is a small membership app with four ordinary mistakes in it. This is what gy-rgy says about it for three of its twelve made-up people:
@@ -34,7 +36,7 @@ Notes
   Member list (CSV): Excel on a Hungarian Windows opens this as KomĂˇromi GyĂ¶rgy, because the file has no byte order mark. The same goes for 1 more.
 ```
 
-A link made from a name counts as changed, because the link is not the name. That is why Annelies van der Berg is listed: no letter of hers is lost, and every other stop has her name whole.
+A link made from a name counts as changed, because the link is not the name. That is why Annelies van der Berg is listed: no letter is lost, and every other stop has the name whole.
 It is also why `npm run demo`, with all twelve, says that 0 of 12 names came out whole: the demo makes a link from every name.
 
 With `--html report.html` gy-rgy also writes the page in the picture, which sets each name letter by letter, once for every stop. Black is what the software printed, blue is the correction.
@@ -75,7 +77,7 @@ Fix: write UTF-8, and say UTF-8 where the text is read.
 
 In the cloned repository, type `node dist/cli.js` for `gy-rgy`. In your own project, type `npx gy-rgy`.
 
-`npm run site` builds the same answer as a single web page, `site/dist/index.html`. It works from a file, nothing you type leaves the browser, and the address keeps both names so you can send it to someone.
+[The web page](https://komaromigyorgy.github.io/gy-rgy/) gives the same answer. Nothing you type leaves the browser, and the address keeps both names so you can send it to someone. `npm run site` builds the page as one file, `site/dist/index.html`.
 
 ## Describe your own stops
 

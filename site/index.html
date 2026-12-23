@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>What happened to this name?</title>
+<meta name="description" content="Give the right name and what came out. This page says which step of the software broke it, and how to fix that.">
 <style>
 /* letters */
 main { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
@@ -25,7 +26,9 @@ input:focus-visible { outline: none; border-bottom-color: var(--pen); box-shadow
 .one { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 #reasons p { margin: .5rem 0; }
 #reasons h2 { font-size: 1rem; margin: 1.25rem 0 0; }
-.private { margin-top: 3rem; border-top: 1px solid var(--rule); padding-top: .75rem; color: var(--faint); font-size: .875rem; }
+.private { margin-top: 3rem; border-top: 1px solid var(--rule); padding-top: .75rem; }
+.private, .from { color: var(--faint); font-size: .875rem; }
+a { color: inherit; }
 @media (max-width: 30rem) { h1 { font-size: 1.75rem; } }
 </style>
 </head>
@@ -47,6 +50,7 @@ input:focus-visible { outline: none; border-bottom-color: var(--pen); box-shadow
 <div id="reasons"></div>
 <noscript><p>This page needs JavaScript.</p></noscript>
 <p class="private">Nothing you type leaves your browser. The address keeps both names, so you can send the link to a colleague.</p>
+<p class="from">This page belongs to <a href="https://github.com/komaromiGyorgy/gy-rgy">gy-rgy</a>, which follows real names through a whole app.</p>
 </main>
 <script></script>
 </body>
