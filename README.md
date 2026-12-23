@@ -3,11 +3,13 @@
 gy-rgy types real names into your software, follows them through the API, the e-mail, the CSV and the PDF, and shows the step where each one broke, and why.
 The name of the project is what a careless slug function makes of György.
 
-The demo is a small membership app with three ordinary mistakes in it. This is what gy-rgy says about it:
+![The top of the demo report: two names, one row for each stop, broken letters marked like a proofreader's corrections](docs/report.png)
+
+The demo is a small membership app with three ordinary mistakes in it. This is what gy-rgy says about it for three of its twelve made-up people:
 
 ```text
-$ npm run demo
-0 of 12 names came out whole.
+$ npm run demo -- --names "Komáromi György,Erdős Győző,Annelies van der Berg"
+0 of 3 names came out whole.
 
 Komáromi György
   Profile link       kom-romi-gy-rgy         Turned into a link
@@ -17,63 +19,25 @@ Erdős Győző
   Welcome e-mail     ErdQs GyQzQ             Only the low byte was kept
   Badge (PDF)        Erd 2 w‘Qz              A letter too big for a built-in PDF font
 
-Ștefan Țurcanu
-  Profile link       -tefan-urcanu           Turned into a link
-  Welcome e-mail     ␘tefan ␚urcanu          Only the low byte was kept
-  Badge (PDF)        !‡FV`an !§W&6 àu        A letter too big for a built-in PDF font
-
-Łukasz Wójcik
-  Profile link       -ukasz-w-jcik           Turned into a link
-  Welcome e-mail     Aukasz Wójcik           Only the low byte was kept
-  Badge (PDF)        V¶ 7¢ Wójcik            A letter too big for a built-in PDF font
-
-Nguyễn Thị Ánh
-  Profile link       nguy-n-th-nh            Turned into a link
-  Welcome e-mail     NguyÅn ThË Ánh          Only the low byte was kept
-  Badge (PDF)        Nguy Ån Th Ë Ánh        A letter too big for a built-in PDF font
-
-Siobhán O'Connor
-  Profile link       siobh-n-o-connor        Turned into a link
-
-İpek Yılmaz
-  Profile link       i-pek-y-lmaz            Turned into a link
-  Welcome e-mail     0pek Y1lmaz             Only the low byte was kept
-  Badge (PDF)        V² Y ÆÖ                 A letter too big for a built-in PDF font
-
-Þórdís Jónsdóttir
-  Profile link       -rd-s-j-nsd-ttir        Turned into a link
-
-Jiří Dvořák
-  Profile link       ji-dvo-k                Turned into a link
-  Welcome e-mail     JiYí DvoYák             Only the low byte was kept
-  Badge (PDF)        Ji žÒ G`o ž °           A letter too big for a built-in PDF font
-
-María José Núñez
-  Profile link       mar-a-jos-n-ez          Turned into a link
-
 Annelies van der Berg
   Profile link       annelies-van-der-berg   Turned into a link
 
-王小明
-  Profile link       -                       Turned into a link
-  Welcome e-mail     ‹␏␎                     Only the low byte was kept
-  Badge (PDF)        s‹\ f                   A letter too big for a built-in PDF font
-
 What to fix
-  Profile link: Turned into a link (12 names)
+  Profile link: Turned into a link (3 names)
     Fix: never show a slug as the name. Keep the real name next to the link.
-  Welcome e-mail: Only the low byte was kept (7 names)
+  Welcome e-mail: Only the low byte was kept (1 name)
     Fix: write UTF-8, and say UTF-8 where the text is read.
-  Badge (PDF): A letter too big for a built-in PDF font (7 names)
+  Badge (PDF): A letter too big for a built-in PDF font (1 name)
     Fix: give the PDF a font file that has the letter: doc.font('path/to/font.ttf').
 
 Notes
-  Member list (CSV): Excel on a Hungarian Windows opens this as KomĂˇromi GyĂ¶rgy, because the file has no byte order mark. The same goes for 10 more.
+  Member list (CSV): Excel on a Hungarian Windows opens this as KomĂˇromi GyĂ¶rgy, because the file has no byte order mark. The same goes for 1 more.
 ```
 
-With `--html report.html` it also writes a page that sets each name letter by letter, once for every stop. Black is what the software printed, blue is the correction.
+A link made from a name counts as changed, because the link is not the name. That is why Annelies van der Berg is listed: no letter of hers is lost, and every other stop has her name whole.
+It is also why `npm run demo`, with all twelve, says that 0 of 12 names came out whole: the demo makes a link from every name.
 
-![The top of the demo report: two names, one row for each stop, broken letters marked like a proofreader's corrections](docs/report.png)
+With `--html report.html` gy-rgy also writes the page in the picture, which sets each name letter by letter, once for every stop. Black is what the software printed, blue is the correction.
 
 ## Try it
 

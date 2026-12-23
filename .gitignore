@@ -3,4 +3,4 @@ dist/
 site/dist/
 .tmp/
 *.log
-gy-rgy-report.html
+report.html

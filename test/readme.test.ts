@@ -26,8 +26,10 @@ function output(args: string[]): string {
   }
 }
 
-test('the demo output is what npm run demo prints', () => {
-  assert.equal(shown('npm run demo'), output(['demo/run.ts']));
+test('the demo output is what that command prints, names and all', () => {
+  const command = /^\$ (npm run demo -- --names "([^"]+)")$/m.exec(readme);
+  assert.ok(command, 'no demo output shown');
+  assert.equal(shown(command[1]), output(['demo/run.ts', '--names', command[2]]));
 });
 
 test('the why output is what gy-rgy why prints', () => {
