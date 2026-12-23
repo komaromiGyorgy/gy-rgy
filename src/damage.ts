@@ -65,8 +65,16 @@ const namedLetters: Record<string, string> = {
   đ: 'dstrok', Đ: 'Dstrok', ł: 'lstrok', Ł: 'Lstrok', ı: 'imath', œ: 'oelig', Œ: 'OElig',
 };
 
+const names = new Map<string, string | null>();
+
 /** The HTML name of a letter (ö is "ouml"), or null when it has none that we know. */
 export function entityName(char: string): string | null {
+  let name = names.get(char);
+  if (name === undefined) names.set(char, (name = lookUp(char)));
+  return name;
+}
+
+function lookUp(char: string): string | null {
   if (namedLetters[char]) return namedLetters[char];
   if (char.codePointAt(0)! > 0x17f) return null;
   const [base, mark, more] = char.normalize('NFD');
@@ -74,10 +82,9 @@ export function entityName(char: string): string | null {
   return base + marks[mark];
 }
 
-function escapeHtml(text: string, apostrophe: string, other: (char: string) => string): string {
-  const escapes: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": apostrophe };
-  return Array.from(text, (c) => escapes[c] ?? (isAscii(c) ? c : other(c))).join('');
-}
+const escapes: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+const escapeHtml = (text: string, apostrophe: string, other: (char: string) => string): string =>
+  text.replace(/[&<>"']|[^\x00-\x7f]/gu, (c) => (c === "'" ? apostrophe : (escapes[c] ?? other(c))));
 
 const jsonCodes = (text: string, pattern: RegExp, upper: boolean): string =>
   text.replace(pattern, (c) => {
@@ -151,10 +158,15 @@ function reorder(text: string): string[] {
   });
 }
 
+// These change nothing in plain ASCII. Saying so at once keeps the search quick.
+const asciiSafe = new Set(['utf8-as-1252', 'utf8-as-1250', '1250-as-1252', 'not-utf8', 'question-marks', 'low-byte',
+  'hex-shift', 'no-accents', 'letters-dropped', 'mail-word', 'quoted-printable', 'decomposed', 'cedilla']);
+
 function damage(id: string, title: string, what: string, fix: string, variants: (text: string) => (string | null)[]): Damage {
   return {
     id, title, what, fix,
-    apply: (text) => [...new Set(variants(text))].filter((v): v is string => v !== null && v !== text),
+    apply: (text) => (asciiSafe.has(id) && !hasNonAscii(text) ? []
+      : [...new Set(variants(text))].filter((v): v is string => v !== null && v !== text)),
   };
 }
 
@@ -219,16 +231,19 @@ export const damages: Damage[] = [
     'The text was escaped for HTML twice, or escaped and then shown somewhere that is not HTML, such as a mail subject, a CSV file or a PDF.',
     'Store the plain name. Escape it once, only while writing HTML.',
     (text) => {
+      if (!/[&<>"']|[^\x00-\x7f]/.test(text)) return [];
       const decimal = (c: string) => `&#${c.codePointAt(0)};`;
       const hexCode = (c: string) => `&#x${c.codePointAt(0)!.toString(16)};`;
       const named = (c: string) => (entityName(c) ? `&${entityName(c)};` : decimal(c));
-      return ['&#39;', '&#x27;', '&apos;', '&#039;', "'"].flatMap((apostrophe) =>
-        [(c: string) => c, named, decimal, hexCode].map((other) => escapeHtml(text, apostrophe, other)));
+      const apostrophes = text.includes("'") ? ['&#39;', '&#x27;', '&apos;', '&#039;', "'"] : ["'"];
+      const others = hasNonAscii(text) ? [(c: string) => c, named, decimal, hexCode] : [(c: string) => c];
+      return apostrophes.flatMap((apostrophe) => others.map((other) => escapeHtml(text, apostrophe, other)));
     }),
   damage('url-codes', 'Link codes shown as text',
     'The text was encoded to travel in a link or a form and never decoded.',
     'Decode it once where it arrives, for example with URLSearchParams or decodeURIComponent.',
     (text) => {
+      if (/^[\w.~-]*$/.test(text)) return [];
       // A lone half of a surrogate pair cannot be encoded, so it is replaced first.
       const encoded = encodeURIComponent(readUtf8.decode(utf8.encode(text)));
       const strict = encoded.replace(/[!'()*]/g, (c) => '%' + hex(c.charCodeAt(0)));

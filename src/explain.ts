@@ -58,14 +58,16 @@ function couldGive(seen: string): Record<string, (input: string) => boolean> {
   const oneBytePerLetter = (input: string) => input.length === seen.length;
   const byteLength = (input: string) => utf8.encode(input).length === seen.length;
   const marked = /\p{M}/u.test(seen.normalize('NFD'));
+  const apart = seen !== seen.normalize('NFC');
   const words = sameWords(seen);
   const folded = sameCase(seen);
   const head = seen.replace(/\uFFFD$/, '');
   const chars = Array.from(seen);
   const leftAfterDropping = (input: string) => {
+    if (seen.length >= input.length) return false;
     let found = 0;
     for (const char of input) if (char === chars[found]) found++;
-    return seen.length < input.length && found === chars.length;
+    return found === chars.length;
   };
   return {
     'utf8-as-1252': byteLength,
@@ -84,11 +86,12 @@ function couldGive(seen: string): Record<string, (input: string) => boolean> {
     'json-escapes': has(/\\u/),
     'mail-word': has(/=\?/),
     'quoted-printable': has(/=/),
-    decomposed: () => seen !== seen.normalize('NFC'),
+    decomposed: () => apart,
     cedilla: has(/[ŞşŢţ]/),
     cut: (input) => input.startsWith(head),
-    capitals: (input) => sameCase(input) === folded,
-    order: (input) => sameWords(input) === words,
+    // The lengths are compared first: ß and İ are the few letters whose case changes theirs.
+    capitals: (input) => Math.abs(input.length - seen.length) <= 3 && sameCase(input) === folded,
+    order: (input) => Math.abs(input.length - seen.length) <= 2 && sameWords(input) === words,
   };
 }
 
