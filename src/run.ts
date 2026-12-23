@@ -91,7 +91,8 @@ async function download(url: string, path: string): Promise<{ bytes: Buffer; typ
 // Web addresses, e-mail addresses and paths. A name in one of them is part of the address, whatever it looks like there.
 const addresses = new RegExp([
   /(?:https?:\/\/|www\.)[^\s<>"',;|]+/,
-  /[^\s<>"'()@,;:|]+@[^\s<>"'()@,;:|]+\.[^\s<>"'()@,;:|]+/,
+  // It is looked for once in each word. Trying again from every letter takes minutes when a picture stands in the text as base64.
+  /(?<![^\s<>"'()@,;:|])[^\s<>"'()@,;:|]+@[^\s<>"'()@,;:|]+\.[^\s<>"'()@,;:|]+/,
   /(?<![^\s<>"'(:=,;|])(?:(?:[\w-]+\.)+[a-z]{2,})?\/[^\s<>"',;|]*/,
 ].map((part) => part.source).join('|'), 'gi');
 

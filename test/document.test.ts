@@ -75,3 +75,11 @@ test('findName leaves out what is no damage next to a whole copy', () => {
   assert.deepEqual(findName('György, see gy-rgy', 'György'), { steps: [], seen: 'György' });
   assert.deepEqual(findName('GYÖRGY\nDear György', 'György'), { steps: [], seen: 'György' });
 });
+
+test('a long text without a space in it, such as a picture in an API answer, is searched at once', () => {
+  const picture = Buffer.alloc(45_000, 'gy-rgy').toString('base64');
+  const start = process.cpuUsage();
+  assert.deepEqual(said(name, `${name}\ndata:image/png;base64,${picture}\nmember`), whole);
+  const { user, system } = process.cpuUsage(start);
+  assert.ok(user + system < 1_000_000, `${((user + system) / 1000).toFixed(0)} ms`);
+});
