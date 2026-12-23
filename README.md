@@ -5,7 +5,7 @@ The name of the project is what a careless slug function makes of György.
 
 ![The top of the demo report: two names, one row for each stop, broken letters marked like a proofreader's corrections](docs/report.png)
 
-The demo is a small membership app with three ordinary mistakes in it. This is what gy-rgy says about it for three of its twelve made-up people:
+The demo is a small membership app with four ordinary mistakes in it. This is what gy-rgy says about it for three of its twelve made-up people:
 
 ```text
 $ npm run demo -- --names "Komáromi György,Erdős Győző,Annelies van der Berg"
@@ -38,6 +38,7 @@ A link made from a name counts as changed, because the link is not the name. Tha
 It is also why `npm run demo`, with all twelve, says that 0 of 12 names came out whole: the demo makes a link from every name.
 
 With `--html report.html` gy-rgy also writes the page in the picture, which sets each name letter by letter, once for every stop. Black is what the software printed, blue is the correction.
+A character that cannot be seen is shown as a small picture of its name or as its number, such as `<AD>`.
 
 ## Try it
 
@@ -123,6 +124,18 @@ Stops run in the order given, one person at a time, so a later stop can read wha
 
 Exit code 0 means every name came out whole, 1 means something broke, 2 means wrong usage or a stop that could not be read.
 
+A stop is an object, so you can write one for a place these do not reach, such as an API that needs a header:
+
+```js
+const profile = {
+  title: 'Profile',
+  async read(person, { url }) {
+    const answer = await fetch(`${url}/me`, { headers: { authorization: `Bearer ${process.env.TOKEN}` } });
+    return { text: (await answer.json()).name };
+  },
+};
+```
+
 ## How it finds the reason
 
 Each fault in the table below is also a function that damages a string. gy-rgy starts from the right name and applies them until the result is what came out, so the answer is the shortest chain that explains it, up to three steps.
@@ -157,12 +170,13 @@ The byte tables are not typed in: they are what `TextDecoder` says about each of
 - It reads what a program says, not what a screen shows. It reads the text inside a PDF, not what the page looks like. A missing web font, or capitals and cutting done by CSS, can go unseen.
 - It only knows the faults above. Anything else is shown as it came out, or as not found.
 - A PDF font file that lacks a letter gets no explanation: PDFKit leaves empty characters, and the name is reported as not found.
-- It cannot sign in. Stops send no cookies or headers, and each `form` starts with a fresh browser page.
+- In a PDF, widely spaced letters are not joined into a name. A name printed in the middle of a longer line can also be reported as not found when a built-in font broke it.
+- It cannot sign in. The stops that come with it send no cookies or headers, and each `form` starts with a fresh browser page.
 - `form` types into fields. It does not choose from lists or tick boxes.
 - Mail is read from `.eml` files. It does not receive mail itself.
 - A link is judged like any other place, so `annelies-van-der-berg` counts as changed.
-- In a whole page or file, an address or link made from the name counts as a damaged copy, even if a whole copy stands beside it.
-- The byte order mark warning is a rule. No spreadsheet is opened to check it.
+- In a whole page or file, an address, a link or a heading in capitals made from the name counts as a damaged copy, even if a whole copy stands beside it.
+- The byte order mark warning is worked out from the bytes. It has not been compared with Excel itself.
 - Names longer than 60 characters are explained with two steps at most, longer than 200 with one.
 - `page()` is not a full HTML parser. An element that is never closed can swallow what follows it.
 - With `--names`, the last word is taken to be the family name.
