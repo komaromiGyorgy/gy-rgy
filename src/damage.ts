@@ -1,5 +1,5 @@
 // The catalogue of ways software damages text. Nothing here needs Node, so it also runs in a browser.
-import { dropMarks, transliterate } from './letters.ts';
+import { dropMarks, plainForms, transliterate } from './letters.ts';
 import { readLink } from './link.ts';
 
 export interface Damage {
@@ -15,8 +15,9 @@ export interface Damage {
 
 const utf8 = new TextEncoder();
 const readUtf8 = new TextDecoder('utf-8');
+const readGbk = new TextDecoder('gbk');
 
-interface CodePage {
+export interface CodePage {
   chars: string[];
   bytes: Map<string, number>;
 }
@@ -32,6 +33,20 @@ function codePage(label: string): CodePage {
 
 export const western = codePage('windows-1252');
 export const central = codePage('windows-1250');
+export const turkish = codePage('windows-1254');
+export const cyrillic = codePage('windows-1251');
+export const mac = codePage('macintosh');
+
+/** TextDecoder does not know the code pages of the Windows console. Their upper halves are typed in from Unicode's mapping files, MICSFT/PC. */
+function typedPage(upper: string): CodePage {
+  const chars = [...Array.from({ length: 128 }, (_, byte) => String.fromCharCode(byte)), ...upper];
+  return { chars, bytes: new Map(chars.map((char, byte) => [char, byte])) };
+}
+
+export const console437 = typedPage('ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐' +
+  '└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\xa0');
+export const console850 = typedPage('ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐' +
+  '└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\xad±‗¾¶§÷¸°¨·¹³²■\xa0');
 
 /** The bytes of the text in a one-byte code page, or null when a letter is not in it. */
 export function encode(text: string, page: CodePage): number[] | null {
@@ -50,6 +65,9 @@ const hex = (number: number, width = 2): string => number.toString(16).toUpperCa
 const isAscii = (char: string): boolean => char.codePointAt(0)! < 128;
 const hasNonAscii = (text: string): boolean => /[^\x00-\x7f]/.test(text);
 const known = [isAscii, (c: string) => western.bytes.has(c), (c: string) => central.bytes.has(c)];
+// What a check for letters lets through. It takes the apostrophe and the hyphen for mistakes as well.
+const lettersOnly = [(c: string) => /[a-z ]/i.test(c), (c: string) => /[\p{L}\p{M} ]/u.test(c)];
+const nameLike = /^[\p{L}\p{M} '’.-]+$/u;
 
 const marks: Record<string, string> = {
   '\u0300': 'grave', '\u0301': 'acute', '\u0302': 'circ', '\u0303': 'tilde', '\u0304': 'macr', '\u0306': 'breve',
@@ -109,8 +127,22 @@ function quotedPrintable(bytes: ArrayLike<number>): string {
 // PDFKit maps a few letters into the WinAnsi code page and writes every other one as its own number.
 const winAnsi = new Map(western.chars.slice(0x80, 0xa0).map((c, i) => [c.codePointAt(0)!, 0x80 + i]));
 
+const pdfCodes = (text: string) => Array.from(text, (c) => winAnsi.get(c.codePointAt(0)!) ?? c.codePointAt(0)!);
+
+/** Whether a PDF font can make `seen` of the text. A quick test, for making all its texts is slow: it says no only when it is sure. */
+export function couldShift(text: string, seen: string): boolean {
+  const codes = pdfCodes(text);
+  const at = codes.findIndex((code) => code > 0xff);
+  if (at < 0) return false;
+  // Up to the first letter that is too big nothing changes. Then come the first two digits of that letter, or a gap.
+  const start = Array.from(text).slice(0, at).join('');
+  if (!start.trim() || /[\x00-\x1f\x7f-\x9f]| {2}|^ /.test(start)) return true;
+  const next = western.chars[parseInt(codes[at].toString(16).slice(0, 2), 16)];
+  return seen.startsWith(start + next) || seen.startsWith(`${start.trimEnd()} `) || seen === start.trimEnd();
+}
+
 function hexShift(text: string): string[] {
-  const codes = Array.from(text, (c) => winAnsi.get(c.codePointAt(0)!) ?? c.codePointAt(0)!);
+  const codes = pdfCodes(text);
   if (!codes.some((code) => code > 0xff)) return [];
   // A kerning pair ends a run of hex digits, and a run of odd length is padded with 0.
   // Where the runs end depends on the font, so every place is tried.
@@ -190,10 +222,24 @@ const fitsAs = (fault: 'slug' | 'link-letters' | 'mark-left') => (name: string, 
   return fault === (lost.length ? 'link-letters' : marks.length ? 'mark-left' : 'slug');
 };
 
+/** Everything in the text that is missing from what came out, when a filter that knows only some characters did it. */
+export function filtered(text: string, seen: string): string[] {
+  const gone = new Set(Array.from(text).filter((c) => !seen.includes(c)));
+  // A filter treats a letter the same way everywhere, and all of them know a to z.
+  const did = !Array.from(gone).some((c) => /[a-z0-9]/i.test(c)) && Array.from(text).filter((c) => !gone.has(c)).join('') === seen;
+  return did ? [...gone] : [];
+}
+
+/** ü as ue, as German writes it where there is no ü, and the same for the letters of its northern neighbours. */
+const writtenOut = (text: string, pattern: RegExp): string => text.replace(pattern, (c) => {
+  const long = plainForms(c).at(-1)!;
+  return c === c.toLowerCase() ? long : long[0].toUpperCase() + long.slice(1);
+});
+
 // These change nothing in plain ASCII. Saying so at once keeps the search quick.
-const asciiSafe = new Set(['utf8-as-1252', 'utf8-as-1250', '1250-as-1252', 'not-utf8', 'question-marks', 'low-byte',
-  'hex-shift', 'no-accents', 'letters-dropped', 'link-letters', 'link-empty', 'mark-left', 'mail-word', 'quoted-printable',
-  'decomposed', 'cedilla']);
+const asciiSafe = new Set(['utf8-as-1252', 'utf8-as-1250', 'utf8-as-1251', 'utf8-as-mac', 'utf8-as-console', 'utf8-as-gbk',
+  '1250-as-1252', '1254-as-1252', 'not-utf8', 'question-marks', 'low-byte', 'hex-shift', 'no-accents', 'umlauts',
+  'link-letters', 'link-empty', 'mark-left', 'mail-word', 'quoted-printable', 'decomposed', 'cedilla']);
 
 function damage(id: string, title: string, what: string, fix: string, variants: (text: string) => (string | null)[],
   fits?: Damage['fits']): Damage {
@@ -204,7 +250,15 @@ function damage(id: string, title: string, what: string, fix: string, variants: 
   };
 }
 
-const readAs = (page: CodePage) => (text: string) => [decode([...utf8.encode(text)], page)];
+const readAs = (...pages: CodePage[]) => (text: string) => {
+  const bytes = [...utf8.encode(text)];
+  return pages.map((page) => decode(bytes, page));
+};
+
+const mistaken = (stored: CodePage, read: CodePage) => (text: string) => {
+  const bytes = encode(text, stored);
+  return [bytes && decode(bytes, read)];
+};
 
 export const damages: Damage[] = [
   damage('utf8-as-1252', 'UTF-8 read as Windows-1252',
@@ -215,13 +269,30 @@ export const damages: Damage[] = [
     'The bytes were written as UTF-8 and read as Windows-1250, the Windows code page for Hungarian, Polish, Czech and Romanian. A Windows program set to one of those languages can do this with a text file that does not say it is UTF-8.',
     'Say UTF-8 where the text is read. A CSV file meant for Excel should start with a byte order mark.',
     readAs(central)),
+  damage('utf8-as-1251', 'UTF-8 read as Windows-1251',
+    'The bytes were written as UTF-8 and read as Windows-1251, the Windows code page for Cyrillic letters. A Windows program set to Russian or Bulgarian can do this with a text file that does not say it is UTF-8.',
+    'Say UTF-8 where the text is read. A CSV file meant for Excel should start with a byte order mark.',
+    readAs(cyrillic)),
+  damage('utf8-as-mac', 'UTF-8 read as Mac Roman',
+    'The bytes were written as UTF-8 and read as Mac Roman, the code page of old Macs. A program on a Mac can still do this with a text file that does not say it is UTF-8.',
+    'Say UTF-8 where the text is read. A CSV file should start with a byte order mark.',
+    readAs(mac)),
+  damage('utf8-as-console', 'UTF-8 shown by a Windows console',
+    'The program wrote UTF-8, and the Windows console showed the bytes in its own code page, 437 or 850. The same text ends up in a log or a file when the console writes it there.',
+    'Switch the console to UTF-8 with chcp 65001, or let the program write its file itself, in UTF-8.',
+    readAs(console437, console850)),
+  damage('utf8-as-gbk', 'UTF-8 read as GBK',
+    'The bytes were written as UTF-8 and read as GBK, the code page of a Chinese Windows. It takes two bytes for one letter, so three bytes of UTF-8 become a letter and a half.',
+    'Say UTF-8 where the text is read. A CSV file meant for Excel should start with a byte order mark.',
+    (text) => [readGbk.decode(utf8.encode(text))]),
   damage('1250-as-1252', 'Central European bytes read as Western ones',
     'The text was stored in the Central European code page, Windows-1250, and read with the Western one. It comes from old exports and databases that do not record which code page they use.',
     'Decode those bytes as Windows-1250 where they come in, and keep everything in UTF-8 after that.',
-    (text) => {
-      const bytes = encode(text, central);
-      return [bytes && decode(bytes, western)];
-    }),
+    mistaken(central, western)),
+  damage('1254-as-1252', 'Turkish bytes read as Western ones',
+    'The text was stored in the Turkish code page, Windows-1254, and read with the Western one. The two part where Turkish has letters of its own: Ğ, İ, Ş, ğ, ı and ş.',
+    'Decode those bytes as Windows-1254 where they come in, and keep everything in UTF-8 after that.',
+    mistaken(turkish, western)),
   damage('not-utf8', 'One-byte text read as UTF-8',
     'A file or a field holds one byte per letter and the reader expects UTF-8. The byte is not valid UTF-8, so the reader puts \uFFFD in its place.',
     'Write UTF-8, or tell the reader which code page the bytes are really in.',
@@ -242,6 +313,12 @@ export const damages: Damage[] = [
       const low = Array.from({ length: text.length }, (_, i) => text.charCodeAt(i) & 0xff);
       return [String.fromCharCode(...low), decode(low, western)];
     }),
+  // Before the PDF font: it can give the same text, but a filter is the simpler cause.
+  damage('letters-dropped', 'Unknown letters deleted',
+    'A filter kept only the letters it knew and threw the rest away. Look for a pattern such as [^a-zA-Z] in an input check.',
+    'Do not filter names. If you must, match letters with \\p{L} and \\p{M} and the u flag, and let spaces, hyphens and apostrophes through.',
+    (text) => (nameLike.test(text) ? [...known, ...lettersOnly] : known).map((has) => Array.from(text).filter(has).join('')),
+    (text, seen) => filtered(text, seen).length > 0),
   damage('hex-shift', 'A letter too big for a built-in PDF font',
     'PDFKit does this with its built-in fonts, Helvetica among them. It writes a letter it does not have as three or four hex digits instead of two, and three digits push what follows out of step.',
     "Give the PDF a font file that has the letter: doc.font('path/to/font.ttf').",
@@ -250,10 +327,10 @@ export const damages: Damage[] = [
     'Code removed the marks on purpose, to help search, sorting or an old system, and the result was kept as the name.',
     'Keep the name as it was typed. Remove marks only in a separate copy used for searching.',
     (text) => [dropMarks(text), transliterate(text)]),
-  damage('letters-dropped', 'Unknown letters deleted',
-    'A filter kept only the letters it knew and threw the rest away. Look for a pattern such as [^a-zA-Z] in an input check.',
-    'Do not filter names. If you must, match letters with \\p{L} and \\p{M} and the u flag, and let spaces, hyphens and apostrophes through.',
-    (text) => known.map((has) => Array.from(text).filter(has).join(''))),
+  damage('umlauts', 'Umlauts written out',
+    'ä, ö and ü became ae, oe and ue, and ß became ss. That is how German writes them where they are missing. Danish and Norwegian do the same with æ, ø and å.',
+    'Keep the name as it was typed. Write ue for ü only in a separate copy, for the system that cannot take ü.',
+    (text) => [writtenOut(text, /[äöüß]/gi), writtenOut(text, /[äöüßæøå]/gi)]),
   damage('slug', 'Turned into a link',
     'The name was made into part of a link: small letters without marks, and a hyphen for everything in between.',
     'Never show a slug as the name. Keep the real name next to the link.',
@@ -282,6 +359,10 @@ export const damages: Damage[] = [
       const others = hasNonAscii(text) ? [(c: string) => c, named, decimal, hexCode] : [(c: string) => c];
       return apostrophes.flatMap((apostrophe) => others.map((other) => escapeHtml(text, apostrophe, other)));
     }),
+  damage('escaped', 'Escaped for SQL or a string, and shown',
+    'A backslash or a second apostrophe was put in front of the apostrophe to get it into a query or a string. It was done once too often, or never undone, and is now part of the name.',
+    'Pass the name to the database as a parameter, and leave the escaping to the driver.',
+    (text) => (/['"]/.test(text) ? [text.replace(/['"\\]/g, '\\$&'), text.replaceAll("'", "\\'"), text.replaceAll("'", "''")] : [])),
   damage('url-codes', 'Link codes shown as text',
     'The text was encoded to travel in a link or a form and never decoded.',
     'Decode it once where it arrives. URLSearchParams also turns + into a space; decodeURIComponent does not.',

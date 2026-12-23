@@ -1,5 +1,5 @@
 // What happened, in words. Nothing here needs Node, so the report and the page use it too.
-import { central, encode, western, type Damage } from '../damage.ts';
+import { central, console437, console850, cyrillic, encode, filtered, mac, turkish, western, type CodePage, type Damage } from '../damage.ts';
 import { passages, type Explanation } from '../explain.ts';
 import { letters } from '../letters.ts';
 import { readLink, uncoded } from '../link.ts';
@@ -32,6 +32,16 @@ export function typed(text: string): string {
     });
 }
 
+// How each way of reading UTF-8 wrongly is told: with which code pages, and in which words.
+const readWrongly: Record<string, [page: CodePage, how: string][]> = {
+  'utf8-as-1252': [[western, 'Read as Windows-1252']],
+  'utf8-as-1250': [[central, 'Read as Windows-1250']],
+  'utf8-as-1251': [[cyrillic, 'Read as Windows-1251']],
+  'utf8-as-mac': [[mac, 'Read as Mac Roman']],
+  'utf8-as-console': [[console437, 'Shown in code page 437'], [console850, 'Shown in code page 850']],
+};
+const signs: Record<string, string> = { ' ': 'the space', "'": 'the apostrophe', '-': 'the hyphen' };
+
 const invisible = (char: string) => /[\p{Cc}\p{Cf}\p{Z}]/u.test(char);
 const sign = (char: string) => (invisible(char) ? 'an invisible character' : char);
 
@@ -53,20 +63,38 @@ export function detail(step: Damage, before: string, after: string): string | nu
   const bytes = (c: string) => Array.from(utf8.encode(c), (b) => hex(b)).join(' ');
   switch (step.id) {
     case 'utf8-as-1252':
-    case 'utf8-as-1250': {
+    case 'utf8-as-1250':
+    case 'utf8-as-1251':
+    case 'utf8-as-mac':
+    case 'utf8-as-console': {
       if (!high) return null;
-      const [page, name] = step.id === 'utf8-as-1252' ? [western, 'Windows-1252'] : [central, 'Windows-1250'];
+      const [page, how] = readWrongly[step.id].find(([page]) =>
+        Array.from(utf8.encode(before), (b) => page.chars[b]).join('') === after) ?? readWrongly[step.id][0];
       const read = Array.from(utf8.encode(high), (b) => sign(page.chars[b]));
-      return `${high} is stored as the bytes ${bytes(high)}. Read as ${name}, they are ${list(read)}.`;
+      return `${high} is stored as the bytes ${bytes(high)}. ${how}, they are ${list(read)}.`;
+    }
+    case 'utf8-as-gbk': {
+      const first = high && Array.from(new TextDecoder('gbk').decode(utf8.encode(high)))[0];
+      return first ? `${high} is stored as the bytes ${bytes(high)}. GBK reads two bytes to a letter, so the first is ${first}.` : null;
     }
     case '1250-as-1252':
+    case '1254-as-1252': {
+      const [page, name] = step.id === '1250-as-1252' ? [central, 'Windows-1250'] : [turkish, 'Windows-1254'];
       for (const c of chars) {
-        const byte = central.bytes.get(c);
+        const byte = page.bytes.get(c);
         if (byte !== undefined && western.chars[byte] !== c) {
-          return `${c} is byte ${hex(byte)} in Windows-1250. In Windows-1252, byte ${hex(byte)} is ${sign(western.chars[byte])}.`;
+          return `${c} is byte ${hex(byte)} in ${name}. In Windows-1252, byte ${hex(byte)} is ${sign(western.chars[byte])}.`;
         }
       }
       return null;
+    }
+    case 'letters-dropped': {
+      const gone = filtered(before, after).map((c) => signs[c] ?? c);
+      if (!gone.length) return null;
+      // Only a word gets the capital of a sentence. An á has to stay an á.
+      if (gone[0].startsWith('the ')) gone[0] = `T${gone[0].slice(1)}`;
+      return `${list(gone)} ${gone.length > 1 ? 'are' : 'is'} gone. Everything else is still there.`;
+    }
     case 'not-utf8': {
       const byte = high && (encode(high, western) ?? encode(high, central));
       return byte ? `${high} is byte ${hex(byte[0])}. On its own that is not UTF-8, so it is shown as \uFFFD.` : null;

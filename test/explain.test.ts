@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { align } from '../src/align.ts';
-import { damages } from '../src/damage.ts';
-import { explain, findName, trace } from '../src/explain.ts';
+import { couldShift, damages } from '../src/damage.ts';
+import { couldGive, explain, findName, trace } from '../src/explain.ts';
 import { people } from '../src/people.ts';
 
 const ids = (found: ReturnType<typeof explain>) => found?.steps.map((step) => step.id);
@@ -26,6 +26,29 @@ test('equal strings need no steps', () => {
 
 test('a right name typed in the decomposed form is the same name', () => {
   assert.deepEqual(explain('Gyo\u0308rgy', 'György'), { steps: [], seen: 'György' });
+});
+
+test('a name that lost some of its letters, whichever they are, went through a filter', () => {
+  for (const [right, seen] of [['Łukasz Wójcik', 'ukasz Wójcik'], ['Nguyễn Thị Ánh', 'Nguyn Thị Ánh'], ['Đorđe Đurić', 'ore urić'],
+    ["Siobhán O'Connor", 'SiobhnOConnor'], ['Komáromi György', 'KomáromiGyörgy']]) {
+    assert.deepEqual(ids(explain(right, seen)), ['letters-dropped'], seen);
+    assert.deepEqual(trace(right, explain(right, seen)!.steps, seen), [right, seen]);
+  }
+  // one ő of three is no filter, and no filter takes a letter of the alphabet
+  assert.deepEqual(ids(explain('Győző', 'Győz')), ['cut']);
+  assert.equal(explain('Erdős Győző', 'Erdős Gyző'), null);
+  assert.equal(explain('Martina', 'Matina'), null);
+});
+
+test('the same letters missing in a longer text are not blamed on a PDF font', () => {
+  assert.deepEqual(ids(findName('Dear ukasz Wójcik,\nwelcome', 'Łukasz Wójcik')), ['letters-dropped']);
+  assert.deepEqual(ids(findName('Dear Siobhán OConnor,\nwelcome', "Siobhán O'Connor")), ['letters-dropped']);
+});
+
+test('the new faults are found in a chain as well', () => {
+  assert.deepEqual(ids(explain('Müller', 'MUELLER')), ['umlauts', 'capitals']);
+  assert.deepEqual(ids(explain("O'Connor", "O\\\\\\'Connor")), ['escaped', 'escaped']);
+  assert.deepEqual(ids(explain('Çağlar', 'Ã‡aÃ°lar')), ['1254-as-1252', 'utf8-as-1252']);
 });
 
 test('the shortest explanation wins', () => {
@@ -66,14 +89,29 @@ test('every damage that applies to every name is explained by a chain that gives
   }
 });
 
+test('the quick tests before the last step never turn down the damage that did it', () => {
+  for (const person of people) {
+    const before = [person.name, ...damages.filter((d) => d.id !== 'hex-shift').flatMap((d) => d.apply(person.name))];
+    for (const text of before) {
+      for (const damage of damages) {
+        for (const seen of damage.apply(text)) {
+          const test = damage.id === 'hex-shift' ? (input: string) => couldShift(input, seen) : couldGive(seen)[damage.id];
+          assert.ok(test && test(text), `${damage.id}: ${JSON.stringify(text)} -> ${JSON.stringify(seen)}`);
+        }
+      }
+    }
+  }
+});
+
 test('explaining stays under 50 ms per name, also when nothing fits', () => {
   for (const person of people) {
-    // The best of a few runs is what the search costs. The others also measure what else the machine is doing.
+    // Time on the processor, not on the clock, and the best of a few runs: the rest is what else the machine is doing.
     let best = Infinity;
     for (let tries = 0; tries < 10 && best >= 50; tries++) {
-      const start = performance.now();
+      const start = process.cpuUsage();
       explain(person.name, 'Tamás Kovács');
-      best = Math.min(best, performance.now() - start);
+      const { user, system } = process.cpuUsage(start);
+      best = Math.min(best, (user + system) / 1000);
     }
     assert.ok(best < 50, `${person.name}: ${best.toFixed(0)} ms`);
   }
@@ -120,7 +158,7 @@ test('findName does not take a common word for the name when the name is there',
 
 test('findName does not call it a cut when the word goes on after a sign', () => {
   assert.equal(findName('Dear Siobhán O’Connor,', "Siobhán O'Connor"), null);
-  assert.equal(findName("Dear Siobhán O\\'Connor,", "Siobhán O'Connor"), null);
+  assert.deepEqual(ids(findName("Dear Siobhán O\\'Connor,", "Siobhán O'Connor")), ['escaped']);
 });
 
 test('findName does not call a name cut where a PDF font left an empty character', () => {

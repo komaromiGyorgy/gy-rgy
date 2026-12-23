@@ -5,6 +5,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from '../site/build.ts';
+import { visible } from '../src/report/text.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -69,6 +70,35 @@ describe('the page', () => {
       assert.equal(values.get('right'), await name().inputValue());
     });
   }
+
+  // the page has its own copy of the search, made for the browser
+  const pairs: [string, string, string, string][] = [
+    ['Müller', 'M├╝ller', 'UTF-8 shown by a Windows console', '├ and ╝'],
+    ['Müller', 'M√ºller', 'UTF-8 read as Mac Roman', '√ and º'],
+    ['Михаил', 'РњРёС…Р°РёР»', 'UTF-8 read as Windows-1251', 'Р and њ'],
+    ['王小明', '鐜嬪皬鏄\uFFFD', 'UTF-8 read as GBK', 'the first is 鐜'],
+    ['Çağlar', 'Çaðlar', 'Turkish bytes read as Western ones', 'byte F0'],
+    ['Müller', 'Mueller', 'Umlauts written out', 'ü'],
+    ['Guðmundur', 'Gudmundur', 'Accents removed', 'marks'],
+    ["O'Connor", "O\\'Connor", 'Escaped for SQL or a string, and shown', 'apostrophe'],
+    ["O'Connor", "O''Connor", 'Escaped for SQL or a string, and shown', 'apostrophe'],
+    ['Łukasz', 'ukasz', 'Unknown letters deleted', 'Ł is gone'],
+    ['Őri', 'ri', 'Unknown letters deleted', 'Ő is gone'],
+    ['Łucja', 'ucja', 'Unknown letters deleted', 'Ł is gone'],
+    ['Łukasz Wójcik', 'lukasz-wojcik', 'Turned into a link', 'Every letter is still there'],
+    ['Łukasz Wójcik', 'ukasz-wojcik', 'Letters lost in a link', 'Ł is gone'],
+    ['İpek Yılmaz', 'i\u0307pek-yilmaz', 'A mark stayed behind', '%CC%87'],
+  ];
+  test('names the cause of common damage', async () => {
+    for (const [right, seen, fault, reason] of pairs) {
+      await name().fill(right);
+      await came().fill(seen);
+      // two pairs in a row can have the same verdict, so this waits for the answer to this one
+      await tab.locator('#letters .sr', { hasText: `Came out as ${visible(seen)}.` }).waitFor({ timeout: 5000 });
+      assert.equal(await verdict().innerText(), fault, seen);
+      assert.ok((await tab.locator('#reasons').innerText()).includes(reason), `${seen}: ${reason}`);
+    }
+  });
 
   test('answers while typing', async () => {
     await name().fill('György');

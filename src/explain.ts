@@ -1,5 +1,7 @@
 // Works backwards from what came out to the shortest chain of damages that gives it.
-import { damages, type Damage } from './damage.ts';
+import {
+  central, console437, console850, couldShift, cyrillic, damages, encode, mac, turkish, western, type CodePage, type Damage,
+} from './damage.ts';
 import { letters } from './letters.ts';
 import { readLink } from './link.ts';
 
@@ -20,6 +22,7 @@ function further(from: Form[], known: Set<string>, limit: number, wanted?: strin
     // Text drawn into a PDF goes no further.
     if (form.steps.at(-1)?.id === 'hex-shift') continue;
     for (const damage of damages) {
+      if (wanted !== undefined && damage.id === 'hex-shift' && !couldShift(form.text, wanted)) continue;
       for (const text of damage.apply(form.text)) {
         if (known.has(text) || text.length > limit) continue;
         known.add(text);
@@ -48,7 +51,18 @@ function forms(right: string, wanted?: string): Form[][] {
   return right.length > longForTwo ? [one] : [one, further(one, known, limit, wanted)];
 }
 
-const utf8 = new TextEncoder();
+const goodUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+/** The text that gives `seen` when its UTF-8 bytes are read in this code page. There is one at most. */
+function beforeReading(seen: string, page: CodePage): string | null {
+  const bytes = encode(seen, page);
+  try {
+    return bytes && goodUtf8.decode(Uint8Array.from(bytes));
+  } catch {
+    return null;
+  }
+}
+
 const sameWords = (text: string): string => text.split(/[\s,]+/).filter(Boolean).sort().join(' ');
 const sameCase = (text: string): string => text.toUpperCase().toLowerCase().normalize('NFC');
 
@@ -56,13 +70,18 @@ const sameCase = (text: string): string => text.toUpperCase().toLowerCase().norm
  * Cheap tests that rule a damage out as the last step, so that a third step costs little.
  * Each may say yes when the answer is no, never the other way round.
  */
-function couldGive(seen: string): Record<string, (input: string) => boolean> {
-  const has = (pattern: RegExp) => {
-    const found = pattern.test(seen);
-    return () => found;
-  };
+export function couldGive(seen: string): Record<string, false | ((input: string) => boolean)> {
+  const has = (pattern: RegExp) => pattern.test(seen) && (() => true);
   const oneBytePerLetter = (input: string) => input.length === seen.length;
-  const byteLength = (input: string) => utf8.encode(input).length === seen.length;
+  // A wrong code page is undone exactly, so only one text can stand before it.
+  const readIn = (...pages: CodePage[]) => {
+    const before = pages.map((page) => beforeReading(seen, page)).filter((text) => text !== null);
+    return before.length > 0 && ((input: string) => before.includes(input));
+  };
+  const storedIn = (page: CodePage) => {
+    const before = encode(seen, western)?.map((byte) => page.chars[byte]).join('');
+    return before !== undefined && ((input: string) => input === before);
+  };
   const marked = /\p{M}/u.test(seen.normalize('NFD'));
   const apart = seen !== seen.normalize('NFC');
   const words = sameWords(seen);
@@ -76,26 +95,33 @@ function couldGive(seen: string): Record<string, (input: string) => boolean> {
     return found === chars.length;
   };
   return {
-    'utf8-as-1252': byteLength,
-    'utf8-as-1250': byteLength,
-    '1250-as-1252': oneBytePerLetter,
+    'utf8-as-1252': readIn(western),
+    'utf8-as-1250': readIn(central),
+    'utf8-as-1251': readIn(cyrillic),
+    'utf8-as-mac': readIn(mac),
+    'utf8-as-console': readIn(console437, console850),
+    'utf8-as-gbk': has(/[\u2e80-\u9fff\uE000-\uF8FF\uFFFD]/),
+    '1250-as-1252': storedIn(central),
+    '1254-as-1252': storedIn(turkish),
     'not-utf8': has(/\uFFFD/),
     'question-marks': has(/\?/),
     'low-byte': oneBytePerLetter,
     // Trying every place where the font may split a text is slow, so it is never the third step.
-    'hex-shift': () => false,
-    'no-accents': () => !marked,
+    'hex-shift': false,
+    'no-accents': !marked && (() => true),
     'letters-dropped': leftAfterDropping,
     slug: has(/^[a-z0-9-]*$/),
     'link-letters': has(/^[a-z0-9-]*$/),
     'link-empty': has(/^-?$/),
     'mark-left': has(/i\u0307/),
     'html-entities': has(/&/),
+    escaped: has(/\\|''/),
+    umlauts: has(/ae|oe|ue|ss|aa/i),
     'url-codes': has(/[%+]/),
     'json-escapes': has(/\\u/),
     'mail-word': has(/=\?/),
     'quoted-printable': has(/=/),
-    decomposed: () => apart,
+    decomposed: apart && (() => true),
     cedilla: has(/[ŞşŢţ]/),
     cut: (input) => input.startsWith(head),
     // The lengths are compared first: ß and İ are the few letters whose case changes theirs.
@@ -116,14 +142,17 @@ export function explain(right: string, seen: string): Explanation | null {
     const hit = level.find((form) => form.text === seen);
     if (hit) return { steps: hit.steps, seen };
   }
-  const could = couldGive(seen);
   // Nothing at all is left only when the one step that does it says so.
   if (seen === '' || name.length > longForThree) return null;
+  const could = couldGive(seen);
+  const last = damages.flatMap((damage) => {
+    const test = could[damage.id];
+    return test ? [{ damage, test }] : [];
+  });
   for (const form of levels[1]) {
     if (form.steps.at(-1)?.id === 'hex-shift') continue;
-    for (const damage of damages) {
-      if (could[damage.id] && !could[damage.id](form.text)) continue;
-      if (damage.apply(form.text).includes(seen)) return { steps: [...form.steps, damage], seen };
+    for (const { damage, test } of last) {
+      if (test(form.text) && damage.apply(form.text).includes(seen)) return { steps: [...form.steps, damage], seen };
     }
   }
   return null;
