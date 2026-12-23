@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from '../site/build.ts';
 import { visible } from '../src/report/text.ts';
+import { faultTable } from './fixture.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -37,6 +38,8 @@ describe('the page', () => {
   const came = () => tab.getByLabel('What came out');
   const verdict = () => tab.getByRole('status');
   const answered = (text: string) => tab.locator('[role=status]', { hasText: text }).waitFor({ timeout: 5000 });
+  // two pairs in a row can have the same verdict, so this waits for the answer to this one
+  const answeredFor = (seen: string) => tab.locator('#letters .sr', { hasText: `Came out as ${visible(seen)}.` }).waitFor({ timeout: 5000 });
 
   test('it is one file', () => {
     assert.deepEqual(readdirSync(temp), ['index.html']);
@@ -93,8 +96,7 @@ describe('the page', () => {
     for (const [right, seen, fault, reason] of pairs) {
       await name().fill(right);
       await came().fill(seen);
-      // two pairs in a row can have the same verdict, so this waits for the answer to this one
-      await tab.locator('#letters .sr', { hasText: `Came out as ${visible(seen)}.` }).waitFor({ timeout: 5000 });
+      await answeredFor(seen);
       assert.equal(await verdict().innerText(), fault, seen);
       assert.ok((await tab.locator('#reasons').innerText()).includes(reason), `${seen}: ${reason}`);
     }
@@ -144,15 +146,15 @@ describe('the page', () => {
     assert.deepEqual(errors, []);
   });
 
-  test('has no sideways scroll on a phone, even with a very long name', async () => {
+  test('has no sideways scroll on a phone, whatever the fault and however long the name', async () => {
     await tab.setViewportSize({ width: 390, height: 844 });
-    for (const [right, seen] of [['Wolfeschlegelsteinhausenbergerdorff Hubert', 'WOLFESCHLEGELSTEINHAUSENBERGERDORFF HUBERT'],
-      ['Nguyễn Thị Ánh', '=?UTF-8?Q?Nguy=E1=BB=85n_Th=E1=BB=8B_=C3=81nh?=']]) {
+    const long = [['Wolfeschlegelsteinhausenbergerdorff Hubert', 'WOLFESCHLEGELSTEINHAUSENBERGERDORFF HUBERT'],
+      ['Nguyễn Thị Ánh', '=?UTF-8?Q?Nguy=E1=BB=85n_Th=E1=BB=8B_=C3=81nh?=']];
+    for (const [right, seen] of [...long, ...faultTable().map((row) => [row.right, row.seen])]) {
       await name().fill(right);
       await came().fill(seen);
-      await tab.waitForFunction(() => document.querySelector('[role=status]')!.textContent);
-      await tab.waitForTimeout(300);
-      assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth), 390, right);
+      await answeredFor(seen);
+      assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth), 390, `${right} as ${seen}`);
     }
   });
 });

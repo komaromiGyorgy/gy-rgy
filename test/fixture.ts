@@ -1,4 +1,5 @@
 // What several tests need: a server whose answers a test sets, and files that are broken the way old code breaks them.
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import PDFDocument from 'pdfkit';
@@ -54,4 +55,12 @@ export async function drawn(draw: (doc: PDFKit.PDFDocument) => void): Promise<Bu
   doc.end();
   await done;
   return Buffer.concat(chunks);
+}
+
+/** The rows of the table in docs/faults.md: a fault, a name, and what the fault makes of it. */
+export function faultTable(): { title: string; right: string; seen: string }[] {
+  const text = readFileSync(new URL('../docs/faults.md', import.meta.url), 'utf8');
+  return [...text.matchAll(/^\| ([^|]+) \| `([^`]+)` \| `([^`]+)`[^|]* \|/gm)].map(([, title, right, seen]) =>
+    // Stored differently looks the same in the table, so it is made here.
+    ({ title: title.trim(), right, seen: seen === right ? right.normalize('NFD') : seen }));
 }

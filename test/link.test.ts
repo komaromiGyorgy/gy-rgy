@@ -30,6 +30,7 @@ const careful: [string, string][] = [
   ['Đorđe Đurić', 'dorde-duric'],
   ['Đorđe Đurić', 'djordje-djuric'],
   ['Guðmundur Lœvenbruck', 'gudmundur-loevenbruck'],
+  ['Ġanni Ħili', 'ganni-hili'],
   // the letters as they are, coded or not
   ['Komáromi György', '/m/Komáromi-György'],
   ['Komáromi György', 'kom%C3%A1romi_gy%C3%B6rgy'],
