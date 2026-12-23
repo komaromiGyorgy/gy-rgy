@@ -58,10 +58,12 @@ npm run demo -- --html report.html
 In your own project:
 
 ```sh
-npm install --save-dev github:komaromiGyorgy/gy-rgy
+npm install --save-dev --allow-git=all github:komaromiGyorgy/gy-rgy
 npm install --save-dev playwright-core                  # only for the form stop
 npx playwright-core install --only-shell chromium
 ```
+
+`--allow-git=all` is for npm 12, which refuses packages that come from git without it. Older versions ignore it.
 
 ## Ask about one name
 
