@@ -25,23 +25,27 @@ interface Measured {
   apps: Record<string, { sha256: string; whole: number; stops: Record<string, { whole: number; others: Other[] }> }>;
 }
 
-function demo(...args: string[]): Promise<{ code: number; out: string; err: string }> {
+interface Said {
+  code: number;
+  out: string;
+  err: string;
+  /** Folders that are still there. Another test file may run the demo at the same time, so only those of this run. */
+  left: string[];
+}
+function demo(...args: string[]): Promise<Said> {
   return new Promise((resolve) => {
-    execFile(process.execPath, ['demo/run.ts', ...args], { cwd: root, maxBuffer: 1e8 }, (error, out, err) => {
-      resolve({ code: error ? Number(error.code) : 0, out, err });
+    const child = execFile(process.execPath, ['demo/run.ts', ...args], { cwd: root, maxBuffer: 1e8 }, (error, out, err) => {
+      const left = existsSync(`${root}/.tmp`) ? readdirSync(`${root}/.tmp`).filter((f) => f.startsWith(`demo-${child.pid}-`)) : [];
+      resolve({ code: error ? Number(error.code) : 0, out, err, left });
     });
   });
 }
-const leftOvers = () => (existsSync(`${root}/.tmp`) ? readdirSync(`${root}/.tmp`).filter((f) => f.startsWith('demo-')) : []);
 
 describe('the app Haiku wrote, with a real browser', () => {
   let results: Result[];
-  let said: { code: number; out: string; err: string };
-  let left: string[];
+  let said: Said;
   before(async () => {
-    const already = leftOvers();
     said = await demo('--json');
-    left = leftOvers().filter((f) => !already.includes(f));
     results = JSON.parse(said.out);
   });
   const at = (name: string, title: string) => {
@@ -59,7 +63,7 @@ describe('the app Haiku wrote, with a real browser', () => {
         assert.ok(stop.whole || stop.steps.length, `${result.person.name}: ${stop.title} has no reason`);
       }
     }
-    assert.deepEqual(left, []);
+    assert.deepEqual(said.left, []);
   });
 
   const expected: [string, string, string, string][] = [

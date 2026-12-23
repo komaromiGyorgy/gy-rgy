@@ -24,7 +24,7 @@ function freePort(): Promise<number> {
 export async function runOn(app: string, args: string[], output: 'inherit' | 'pipe' = 'inherit'): Promise<{ code: number; out: string }> {
   if (!apps.includes(app)) throw new Error(`there is no app "${app}". There are ${apps.join(', ')}.`);
   mkdirSync(join(root, '.tmp'), { recursive: true });
-  const work = mkdtempSync(join(root, '.tmp', 'demo-'));
+  const work = mkdtempSync(join(root, '.tmp', `demo-${process.pid}-`));
   const mail = join(work, 'mail');
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
