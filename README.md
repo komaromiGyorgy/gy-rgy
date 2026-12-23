@@ -8,11 +8,11 @@ To check just one name, [paste it here](https://komaromigyorgy.github.io/gy-rgy/
 
 ![The top of the demo report: one row for each place where the name shows up, with the broken letters marked like a proofreader's corrections](docs/report.png)
 
-Black is what the software printed. Blue is what was there before.
+Black is what the software printed. Blue is from the real name.
 
 ## See it run
 
-You need Node 22.18 or newer. The whole thing took less than a minute here.
+You need Node 22.18 or newer. All of this together takes less than a minute.
 
 ```sh
 git clone https://github.com/komaromiGyorgy/gy-rgy
@@ -150,8 +150,9 @@ A lot of code makes a link from a name by keeping a to z and dropping the rest. 
 $ npx gy-rgy why "György" "gy-rgy"
 Letters lost in a link.
 ö is gone. The other letters are still there.
-The code for the link keeps a to z and throws the rest away. Taking the marks off first
-saves á and ö, but not ł, ø, đ, ß, þ, ð, æ, œ and ı, which are letters of their own.
+The code for the link keeps a to z and throws the rest away. Taking the accents off first
+saves letters like á and ö, but not ł, ø, đ, ß, þ, ð, æ, œ and ı, which are letters of
+their own.
 Fix: spell out ł, ß, þ, ı and their like as l, ss, th and i, take the marks off with
 normalize('NFD') and /\p{M}/gu, and only then replace the rest.
 ```
@@ -194,4 +195,4 @@ You can run any of them, for example with `npm run demo -- --app opus-1`. [resul
 
 ## How I made this
 
-Claude Code wrote most of the code and text here. I told it what I wanted and where to go next. The tests run the demo in a real Chromium, and they compare the outputs and numbers on this page with what gy-rgy gives.
+I told Claude Code what I wanted, and it wrote most of the code and text. The tests run the demo in a real Chromium, and they compare the outputs and numbers on this page with what gy-rgy gives.

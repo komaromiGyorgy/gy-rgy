@@ -106,7 +106,7 @@ export function html(results: Result[]): string {
 <body>
 <main>
 <h1>${title}</h1>
-<p class="key"><span class="ink">Black</span> is what the software printed. <span class="pen">Blue</span> is what was there before.</p>
+<p class="key"><span class="ink">Black</span> is what the software printed. <span class="pen">Blue</span> is from the real name.</p>
 ${results.map(block).join('\n')}
 </main>
 </body>

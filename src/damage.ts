@@ -336,7 +336,7 @@ export const damages: Damage[] = [
     'Never show a slug as the name. Keep the real name next to the link.',
     slugsWith('all'), fitsAs('slug')),
   damage('link-letters', 'Letters lost in a link',
-    'The code for the link keeps a to z and throws the rest away. Taking the marks off first saves á and ö, but not ł, ø, đ, ß, þ, ð, æ, œ and ı, which are letters of their own.',
+    'The code for the link keeps a to z and throws the rest away. Taking the accents off first saves letters like á and ö, but not ł, ø, đ, ß, þ, ð, æ, œ and ı, which are letters of their own.',
     "Spell out ł, ß, þ, ı and their like as l, ss, th and i, take the marks off with normalize('NFD') and /\\p{M}/gu, and only then replace the rest.",
     slugsWith('some'), fitsAs('link-letters')),
   damage('link-empty', 'Nothing of the name is left in the link',
