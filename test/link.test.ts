@@ -200,15 +200,15 @@ test('the text report names the letters, and counts a careful link as whole', ()
   assert.match(text, /\n {2}Profile link: Letters lost in a link \(1 name\)\n {4}Fix: /);
 });
 
-test('the HTML report sets a link under the letters it was made from, and marks only the lost ones', () => {
+test('the HTML report sets a broken link under the letters it was made from, and marks only the lost ones', () => {
   const lost = html([stop('Łukasz Wójcik', 'ukasz-wojcik')]);
   assert.equal(lost.match(/<td role="cell" class="l/g)?.length, 13);
   assert.equal(lost.match(/<td role="cell" class="l x"/g)?.length, 1);
   assert.match(lost, /<span class="sr">Ł is missing<\/span>/);
   assert.match(lost, /<p class="fault">Letters lost in a link: Ł<\/p>/);
   const whole = html([stop('Łukasz Wójcik', 'lukasz-wojcik')]);
-  assert.match(whole, /<tr role="row" class="whole aligned">/);
-  assert.doesNotMatch(whole, /class="l x"|class="fault"/);
+  assert.match(whole, /<tr role="row" class="whole">.*<td role="cell" class="one text" translate="no">lukasz-wojcik<\/td>/);
+  assert.doesNotMatch(whole, /class="l|class="fault"/);
   assert.match(whole, /<span class="sr">Came out as <span translate="no">lukasz-wojcik<\/span>, with every letter still there\.<\/span>/);
   // What cannot stand under its letters is one piece. If it is wrong, the whole name stands above it.
   assert.match(html([stop('Komáromi György', 'gyorgy-komaromi')]), /<td role="cell" class="one text" translate="no">gyorgy-komaromi<\/td>/);

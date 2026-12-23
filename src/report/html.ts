@@ -1,4 +1,4 @@
-// The report: every name once for every stop, letter under letter, so that a fault shows as a wide column.
+// The report: every name once for every stop. A whole name is plain text, a broken one is set letter by letter.
 import { letters } from '../letters.ts';
 import { readLink } from '../link.ts';
 import type { Result } from '../run.ts';
@@ -23,7 +23,7 @@ tr { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; grid-te
 th, td { padding: 0; display: block; min-width: 0; }
 th { grid-column: 1; font-size: .875rem; font-weight: 400; text-align: left; align-self: end; padding: 0 .75rem .2rem 0; overflow-wrap: anywhere; }
 td.l, td.one { font-size: var(--size); }
-tr.whole td.l, tr.whole td.one.text { color: var(--faint); }
+tr.whole td.one.text { color: var(--faint); }
 td.one { grid-column: 2 / -2; contain: inline-size; line-height: 1.25; overflow-wrap: anywhere; white-space: pre-wrap; }
 td.one.long { font-size: min(24px, calc(var(--size) * .72)); }
 td.one.none { font-size: .875rem; color: var(--faint); align-self: end; padding-bottom: .2rem; }
@@ -48,7 +48,8 @@ function block(result: Result, number: number): string {
   const rows = result.stops.map((stop) => {
     const { whole } = stop;
     const notes = stop.notes.filter((n) => n !== 'not found').map((n) => `<p class="note">${escape(visible(n))}</p>`).join('');
-    const cells = stop.seen === null ? null : stop.link ? readLink(name, stop.seen).cells
+    // Letter by letter there are gaps around a wide correction, which would look like damage in a whole name.
+    const cells = whole || stop.seen === null ? null : stop.link ? readLink(name, stop.seen).cells
       : lineUp(name, stop.seen, stop.steps.map((s) => s.id));
     let middle: string;
     let say: string;
@@ -105,7 +106,7 @@ export function html(results: Result[]): string {
 <body>
 <main>
 <h1>${title}</h1>
-<p class="key"><span class="ink">Black</span> is what the software printed. <span class="pen">Blue</span> is the correction.</p>
+<p class="key"><span class="ink">Black</span> is what the software printed. <span class="pen">Blue</span> is what was there before.</p>
 ${results.map(block).join('\n')}
 </main>
 </body>

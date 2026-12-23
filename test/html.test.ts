@@ -95,13 +95,19 @@ describe('in a browser', () => {
   test('names are not to be translated', async () => {
     assert.equal(await tab.locator('h2:not([translate="no"])').count(), 0);
     assert.equal(await tab.locator('td.l:not([translate="no"]), td.one.text:not([translate="no"])').count(), 0);
-    assert.ok((await tab.locator('td.l').count()) > 500);
+    assert.ok((await tab.locator('td.l').count()) > 200);
   });
 
-  test('letters of all stops stand in the same columns', async () => {
+  test('a whole name is plain text, because gaps between its letters would look like damage', async () => {
+    assert.equal(await tab.locator('tr.whole td.l').count(), 0);
+    const first = tab.locator('section').first().locator('tr.whole td.one');
+    assert.deepEqual([...new Set(await first.allTextContents())], ['Komáromi György']);
+  });
+
+  test('the letters of all broken names stand in the same columns', async () => {
     const lefts = await tab.locator('section').first().locator('tr.aligned').evaluateAll((rows) =>
       rows.map((row) => Array.from(row.querySelectorAll('td.l'), (cell) => Math.round(cell.getBoundingClientRect().left)).join()));
-    assert.ok(lefts.length > 2);
+    assert.equal(lefts.length, 2);
     assert.equal(new Set(lefts).size, 1);
   });
 
@@ -144,7 +150,7 @@ describe('in a browser', () => {
 
   test('whole rows are lighter than broken ones', async () => {
     const colour = (stop: string) => tab.locator('section').first().locator('tr').filter({ hasText: stop })
-      .locator('td.l').first().evaluate((cell) => getComputedStyle(cell).color);
+      .locator('td.l, td.one').first().evaluate((cell) => getComputedStyle(cell).color);
     assert.equal(await colour('Sign-up form'), 'rgb(107, 107, 107)');
     assert.equal(await colour('Member API'), 'rgb(17, 17, 17)');
   });
