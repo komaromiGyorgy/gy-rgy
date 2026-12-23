@@ -142,7 +142,7 @@ const profile = {
 ## How it finds the reason
 
 Each fault in the table below is also a function that damages a string. gy-rgy starts from the right name and applies them until the result is what came out, so the answer is the shortest chain that explains it, up to three steps.
-Inside a longer text, such as a mail body, it looks for anything one or two steps can make of the name.
+Inside a longer text, such as a mail body, it looks for anything one or two steps can make of the name. It leaves out the addresses in the text, and next to a whole copy also a heading in capitals or a link.
 The byte tables are not typed in: they are what `TextDecoder` says about each of the 256 bytes.
 
 | Fault | Right | Came out | Where it usually comes from |
@@ -181,7 +181,6 @@ The byte tables are not typed in: they are what `TextDecoder` says about each of
 - `form` types into fields. It does not choose from lists or tick boxes.
 - Mail is read from `.eml` files. It does not receive mail itself.
 - It does not know how a name in another alphabet is spelled in Latin letters. The link `wang-xiao-ming` counts as one with nothing left of 王小明.
-- In a whole page or file, an address, a link or a heading in capitals made from the name counts as a damaged copy, even if a whole copy stands beside it.
 - The byte order mark warning is worked out from the bytes. It has not been compared with Excel itself.
 - Names longer than 60 characters are explained with two steps at most, longer than 200 with one.
 - `page()` is not a full HTML parser. An element that is never closed can swallow what follows it.

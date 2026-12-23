@@ -88,10 +88,20 @@ async function download(url: string, path: string): Promise<{ bytes: Buffer; typ
   return { bytes: Buffer.from(await response.arrayBuffer()), type: response.headers.get('content-type') ?? '' };
 }
 
+// Web addresses, e-mail addresses and paths. A name in one of them is part of the address, whatever it looks like there.
+const addresses = new RegExp([
+  /(?:https?:\/\/|www\.)[^\s<>"',;|]+/,
+  /[^\s<>"'()@,;:|]+@[^\s<>"'()@,;:|]+\.[^\s<>"'()@,;:|]+/,
+  /(?<![^\s<>"'(:=,;|])(?:(?:[\w-]+\.)+[a-z]{2,})?\/[^\s<>"',;|]*/,
+].map((part) => part.source).join('|'), 'gi');
+
 /** Looks for the name in the text as it is. In a page or a mail it can go on in the next line, so there it looks again with line breaks and no-break spaces as spaces. */
-function search({ text, document }: Reading, name: string): Explanation | null {
+function search(reading: Reading, name: string): Explanation | null {
+  if (!reading.document) return findName(reading.text, name);
+  // Something has to stay in the place of an address, or the words on both sides of it could make a name.
+  const text = reading.text.replace(addresses, ' | ');
   const asIs = findName(text, name);
-  if (asIs?.steps.length || !document || !/[\n\xa0]/.test(text)) return asIs;
+  if (asIs?.steps.length || !/[\n\xa0]/.test(text)) return asIs;
   const joined = findName(text.replace(/\s+/g, ' '), name);
   // Two table cells or JSON values next to each other are not a changed order.
   const chance = joined?.steps.some((step) => step.id === 'order');

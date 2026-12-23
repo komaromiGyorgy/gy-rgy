@@ -1,6 +1,7 @@
 // Works backwards from what came out to the shortest chain of damages that gives it.
 import { damages, type Damage } from './damage.ts';
 import { letters } from './letters.ts';
+import { readLink } from './link.ts';
 
 export interface Explanation {
   steps: Damage[];
@@ -170,6 +171,12 @@ function commonWord(name: string, form: Form): boolean {
     form.steps.every((step) => step.id === 'capitals' || step.id === 'cut');
 }
 
+/** A heading in capitals, or a link that stands in the text. Next to a whole copy of the name neither is damage. */
+function besideTheName(name: string, form: Form): boolean {
+  if (form.text === name.toUpperCase()) return true;
+  return ['slug', 'link-letters', 'link-empty'].includes(form.steps.at(-1)!.id) && !readLink(name, form.text).strange;
+}
+
 /** Forms that are too likely to turn up by chance, or to be a shorter way of writing the name. */
 function tooWeak(name: string, form: Form): boolean {
   const text = form.text;
@@ -177,29 +184,37 @@ function tooWeak(name: string, form: Form): boolean {
   // Two punctuation marks can be anything, unless they are what stands for a lost letter.
   if (!joins.test(text) && Array.from(text).length < 3 && !/^[?\uFFFD]+$/.test(text)) return true;
   if (!form.steps.some((step) => step.id === 'cut')) return false;
-  if (` ${name} `.includes(` ${text} `)) return true;
+  if (` ${name} `.includes(` ${text.trim()} `)) return true;
   const length = letters(name).length;
   return letters(text).length < Math.min(length - 1, Math.max(4, Math.ceil(length / 2)));
 }
 
 /**
  * Looks in a longer text for the name, or for anything at most two damages can make of it.
- * A damaged copy is reported even when a whole one is there too.
+ * A damaged copy is reported even when a whole one is there too, unless it is only a heading in capitals or a link.
  */
 export function findName(text: string, right: string): Explanation | null {
   const name = right.normalize('NFC');
-  const whole = places(text, name);
-  let best: Explanation | null = null;
-  for (const level of forms(name)) {
-    for (const form of level) {
-      if (best && form.text.length <= best.seen.length) continue;
-      if (tooWeak(name, form)) continue;
-      if (whole.length && commonWord(name, form)) continue;
-      const cut = form.steps.some((step) => step.id === 'cut');
-      const free = places(text, form.text).some((at) =>
-        !(cut && goesOn.test(text.slice(at + form.text.length, at + form.text.length + 8))) && !whole.some((w) => at < w + name.length && w < at + form.text.length));
-      if (free) best = { steps: form.steps, seen: form.text };
-    }
+  const taken = places(text, name).map((at) => [at, at + name.length]);
+  const whole = taken.length > 0;
+  const found: { form: Form; at: number[] }[] = [];
+  for (const form of forms(name).flat()) {
+    if (tooWeak(name, form) || (whole && commonWord(name, form))) continue;
+    const at = places(text, form.text);
+    if (!at.length) continue;
+    // What is no damage takes its place in the text, so that a part of it is not taken for a name cut short.
+    if (whole && besideTheName(name, form)) taken.push(...at.map((from) => [from, from + form.text.length]));
+    else found.push({ form, at });
   }
-  return best ?? (whole.length ? { steps: [], seen: name } : null);
+  let best: Explanation | null = null;
+  for (const { form, at } of found) {
+    if (best && form.text.length <= best.seen.length) continue;
+    const cut = form.steps.some((step) => step.id === 'cut');
+    const free = at.some((from) => {
+      const to = from + form.text.length;
+      return !(cut && goesOn.test(text.slice(to, to + 8))) && !taken.some(([start, end]) => from < end && start < to);
+    });
+    if (free) best = { steps: form.steps, seen: form.text };
+  }
+  return best ?? (whole ? { steps: [], seen: name } : null);
 }

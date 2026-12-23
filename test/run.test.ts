@@ -298,6 +298,18 @@ describe('single stops', () => {
     assert.equal((await read('Komáromi György', pdf('B', { path: () => '/wrapped.pdf' }))).seen, 'Komáromi György');
   });
 
+  test('an address in a mail, on a page or in a PDF is not taken for the name', async () => {
+    const address = 'http://localhost:3000/members/1/kom-romi-gy-rgy';
+    const file = join(temp, 'profile.eml');
+    writeFileSync(file, `Content-Type: text/plain; charset=utf-8\r\n\r\nDear Komáromi György,\r\n\r\nYour public profile: ${address}\r\n`);
+    reply('/profile', 'text/html; charset=utf-8', `<title>Komáromi György</title><h1>KOMÁROMI GYÖRGY</h1><p>Share: <a href="${address}">kom-romi-gy-rgy</a></p>`);
+    reply('/profile.pdf', 'application/pdf', await drawn((doc) => doc.fontSize(20).text('Komáromi György', 20, 20).fontSize(9).text(address, 20, 60)));
+    for (const stop of [mail('M', { file: () => file }), page('P', { path: () => '/profile' }), pdf('B', { path: () => '/profile.pdf' })]) {
+      const got = await read('Komáromi György', stop);
+      assert.deepEqual([got.seen, got.steps], ['Komáromi György', []], stop.title);
+    }
+  });
+
   test('two cells next to each other are not a changed name order', async () => {
     reply('/cells', 'text/html; charset=utf-8', '<table><tr><td>György</td><td>Komáromi</td></tr></table>');
     assert.equal((await read('Komáromi György', page('P', { path: () => '/cells' }))).seen, null);
