@@ -266,6 +266,94 @@ describe('single stops', () => {
     assert.equal((await read('Ana Pop', csv('C', { path: '/two.csv' }))).seen, 'Ana Pop');
   });
 
+  test('a mail is broken when only one of its parts is', async () => {
+    const file = join(temp, 'parts.eml');
+    const part = (type: string, text: string) =>
+      `--i\r\nContent-Type: ${type}; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${Buffer.from(text).toString('base64')}\r\n`;
+    const write = (text: string, html: string) => writeFileSync(file, 'Content-Type: multipart/mixed; boundary=o\r\n\r\n' +
+      '--o\r\nContent-Type: multipart/alternative; boundary=i\r\n\r\n' + part('text/plain', text) + part('text/html', html) +
+      '--i--\r\n--o\r\nContent-Type: application/octet-stream\r\nContent-Transfer-Encoding: base64\r\n\r\nAAAA\r\n--o--\r\n');
+    const steps = async () => (await read('Komáromi György', mail('M', { file: () => file }))).steps;
+    write('Dear Komáromi György,', '<p>Dear <b>Komáromi György</b></p>');
+    assert.deepEqual(await steps(), []);
+    write('Dear Komáromi György,', '<p>Dear <b>KomÃ¡romi GyÃ¶rgy</b></p>');
+    assert.deepEqual(await steps(), ['utf8-as-1252']);
+    write('Dear KomÃ¡romi GyÃ¶rgy,', '<p>Dear <b>Komáromi György</b></p>');
+    assert.deepEqual(await steps(), ['utf8-as-1252']);
+  });
+
+  test('a subject without the name is not shown as the name', async () => {
+    const file = join(temp, 'subject.eml');
+    writeFileSync(file, 'Subject: Welcome to the club\r\n\r\nhi\r\n');
+    const got = await read('Komáromi György', mail('M', { file: () => file, part: 'subject' }));
+    assert.deepEqual([got.seen, got.notes], [null, ['not found']]);
+  });
+
+  test('a name that goes on in the next line is whole', async () => {
+    const file = join(temp, 'wrapped.eml');
+    writeFileSync(file, 'Content-Type: text/plain; charset=utf-8\r\n\r\nDear María José\r\nNúñez, welcome\r\n');
+    assert.equal((await read('María José Núñez', mail('M', { file: () => file }))).seen, 'María José Núñez');
+    reply('/wrapped.pdf', 'application/pdf', await drawn((doc) => doc.fontSize(40).text('Komáromi György', 20, 20, { width: 200 })));
+    assert.equal((await read('Komáromi György', pdf('B', { path: () => '/wrapped.pdf' }))).seen, 'Komáromi György');
+  });
+
+  test('two cells next to each other are not a changed name order', async () => {
+    reply('/cells', 'text/html; charset=utf-8', '<table><tr><td>György</td><td>Komáromi</td></tr></table>');
+    assert.equal((await read('Komáromi György', page('P', { path: () => '/cells' }))).seen, null);
+  });
+
+  test('a no-break space on a page looks like a space, so the name is whole', async () => {
+    reply('/nbsp', 'text/html; charset=utf-8', '<p>Dear <b id="n">Komáromi&nbsp;György</b>, hello</p>');
+    for (const pick of [undefined, '#n']) {
+      const got = await read('Komáromi György', page('P', { path: () => '/nbsp', pick }));
+      assert.deepEqual([got.seen, got.steps], ['Komáromi György', []]);
+    }
+  });
+
+  test('a no-break space or a line break inside a stored name is not a space', async () => {
+    reply('/hard', 'application/json', JSON.stringify({ name: 'Komáromi\xa0György' }));
+    const got = await read('Komáromi György', json('J', { path: () => '/hard' }));
+    assert.deepEqual([got.seen, got.steps], ['Komáromi\xa0György', []]);
+    reply('/hard', 'application/json', JSON.stringify({ name: 'Komáromi\nGyörgy' }));
+    assert.equal((await read('Komáromi György', json('J', { path: () => '/hard' }))).seen, null);
+  });
+
+  test('a curly apostrophe is shown as it is and is not called a cut', async () => {
+    reply('/curly', 'text/html; charset=utf-8', '<p id="n">Siobhán O&rsquo;Connor</p>');
+    const picked = await read("Siobhán O'Connor", page('P', { path: () => '/curly', pick: '#n' }));
+    assert.deepEqual([picked.seen, picked.steps], ['Siobhán O’Connor', []]);
+    assert.deepEqual((await read("Siobhán O'Connor", page('P', { path: () => '/curly' }))).notes, ['not found']);
+  });
+
+  test('a CSV with semicolons, quotes and line breaks inside its fields', async () => {
+    const row = 'person-01@example.test';
+    const lists = [
+      `id;name;note;email\r\n1;"Komáromi György";"a;b ""q""\r\nline two, x";${row}\r\n`,
+      `"name";"note, or not, or, maybe";"email"\r\nKomáromi György;a,b,c;${row}\r\n`,
+      `"id\nnumber",name,email\r\n1,Komáromi György,${row}\r\n`,
+      `sorszám;név;cím\r\n1;Komáromi György;${row}\r\n`,
+      `family name;given name;email\r\nKomáromi;György;${row}\r\n`,
+    ];
+    for (const list of lists) {
+      reply('/hard.csv', 'text/csv', list);
+      const got = await read('Komáromi György', csv('C', { path: '/hard.csv' }));
+      assert.equal(got.seen, 'Komáromi György', list);
+      assert.deepEqual(got.notes, ['Excel on a Hungarian Windows opens this as KomĂˇromi GyĂ¶rgy, because the file has no byte order mark.'], list);
+    }
+  });
+
+  test('PDF letters that are each placed on their own', async () => {
+    reply('/letters.pdf', 'application/pdf', await drawn((doc) => {
+      doc.font('Helvetica').fontSize(24);
+      let x = 20;
+      for (const letter of 'Komáromi György') {
+        doc.text(letter, x, 50, { lineBreak: false });
+        x += doc.widthOfString(letter) + 1;
+      }
+    }));
+    assert.equal((await read('Komáromi György', pdf('B', { path: () => '/letters.pdf' }))).seen, 'Komáromi György');
+  });
+
   test('PDF text drawn in pieces and out of order is put back together', async () => {
     reply('/split.pdf', 'application/pdf', await drawn((doc) => {
       doc.font('Helvetica').fontSize(24);
@@ -282,6 +370,18 @@ describe('single stops', () => {
     reply('/blank.pdf', 'application/pdf', await drawn((doc) => doc.text('Member badge', 20, 20)));
     const got = await read('György', pdf('B', { path: () => '/blank.pdf' }));
     assert.deepEqual([got.seen, got.notes], [null, ['not found']]);
+  });
+
+  test('a stop can be written by hand, for example to send a header', async () => {
+    reply('/me', 'application/json', '{"name":"GYÖRGY"}');
+    const got = await read('György', {
+      title: 'Behind a login',
+      async read(person, { url }) {
+        const answer = await fetch(new URL('/me', url), { headers: { authorization: `Bearer ${person.id}` } });
+        return { text: (await answer.json() as { name: string }).name };
+      },
+    });
+    assert.deepEqual([got.seen, got.steps], ['GYÖRGY', ['capitals']]);
   });
 
   test('gy-rgy run exits 0, 1 or 2 and can print JSON', async () => {

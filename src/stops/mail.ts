@@ -35,11 +35,13 @@ export function mail(title: string, options: MailOptions): Stop {
     title,
     async read(person) {
       const message = await PostalMime.parse(await arrived(options.file(person)));
-      if (options.part === 'subject') return { text: mended(message.subject ?? '') };
+      if (options.part === 'subject') return { text: mended(message.subject ?? ''), document: true };
       if (options.part === 'to') {
         return { text: mended((message.to ?? []).map((to) => to.name || to.address).join(', ')) };
       }
-      return { text: mended(message.text ?? htmlText(message.html ?? '') ?? ''), document: true };
+      // Most mails carry the same text twice, plain and as HTML, and either can be the broken one.
+      const parts = [message.text, message.html && htmlText(message.html)].filter(Boolean);
+      return { text: mended(parts.join('\n')), document: true };
     },
   };
 }

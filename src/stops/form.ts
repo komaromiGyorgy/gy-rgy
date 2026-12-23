@@ -1,6 +1,7 @@
 import type { Browser, Response } from 'playwright-core';
 import type { Person } from '../people.ts';
 import type { RunContext, Stop } from '../run.ts';
+import { asDrawn } from './html.ts';
 
 export interface FormOptions {
   path: string;
@@ -59,7 +60,9 @@ export function form(title: string, options: FormOptions): Stop {
         if (!options.read) return { text: await tab.innerText('body'), document: true };
         const place = tab.locator(options.read).first();
         await place.waitFor({ state: 'attached' });
-        return { text: await place.evaluate((el) => ('value' in el ? String(el.value) : el.textContent ?? '')) };
+        const [text, typed] = await place.evaluate((el): [string, boolean] =>
+          ('value' in el ? [String(el.value), true] : [el.textContent ?? '', false]));
+        return { text: typed ? text : asDrawn(text, person.name) };
       } finally {
         await tab.close();
       }

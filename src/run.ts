@@ -1,6 +1,6 @@
 // Takes each person through every stop and says what became of the name.
 import { homedir } from 'node:os';
-import { explain, findName } from './explain.ts';
+import { explain, findName, type Explanation } from './explain.ts';
 import { people, person as newPerson, type Person } from './people.ts';
 
 export interface RunContext {
@@ -72,6 +72,16 @@ async function download(url: string, path: string): Promise<{ bytes: Buffer; typ
   return { bytes: Buffer.from(await response.arrayBuffer()), type: response.headers.get('content-type') ?? '' };
 }
 
+/** Looks for the name in the text as it is. In a page or a mail it can go on in the next line, so there it looks again with line breaks and no-break spaces as spaces. */
+function search({ text, document }: Reading, name: string): Explanation | null {
+  const asIs = findName(text, name);
+  if (asIs?.steps.length || !document || !/[\n\xa0]/.test(text)) return asIs;
+  const joined = findName(text.replace(/\s+/g, ' '), name);
+  // Two table cells or JSON values next to each other are not a changed order.
+  const chance = joined?.steps.some((step) => step.id === 'order');
+  return joined?.steps.length && !chance ? joined : asIs ?? (chance ? null : joined);
+}
+
 /** What became of the name, given what one stop read. */
 export function judge(name: string, reading: Reading): { seen: string | null; steps: { id: string; title: string }[]; notes: string[] } {
   const notes = reading.notes ?? [];
@@ -79,7 +89,7 @@ export function judge(name: string, reading: Reading): { seen: string | null; st
   if (text === name) return { seen: name, steps: [], notes };
   // A short single line is this person's part, and is explained as a whole, up to three steps.
   const short = text !== '' && !text.includes('\n') && text.length <= name.length * 12 + 20;
-  const found = (short ? explain(name, text) : null) ?? findName(reading.text, name);
+  const found = (short ? explain(name, text) : null) ?? search(reading, name);
   if (found) return { seen: found.seen, steps: found.steps.map(({ id, title }) => ({ id, title })), notes };
   if (short && !reading.document && text.length <= name.length * 2 + 10) return { seen: text, steps: [], notes };
   return { seen: null, steps: [], notes: [...notes, 'not found'] };

@@ -12,7 +12,8 @@ export interface CsvOptions {
 
 /** Rows of cells, as in RFC 4180. The separator is whichever of , ; and tab the first line uses most. */
 export function parseCsv(text: string): string[][] {
-  const first = text.split('\n', 1)[0];
+  // Quoted text is left out of the count: a heading can hold a comma of its own.
+  const first = text.replace(/"[^"]*"/g, '').split('\n', 1)[0];
   const [separator] = [',', ';', '\t'].sort((a, b) => first.split(b).length - first.split(a).length);
   const rows: string[][] = [];
   let row: string[] = [];
@@ -71,11 +72,10 @@ export function csv(title: string, options: CsvOptions): Stop {
       const text = named ?? all;
       const reading = { text, document: named === null };
       if (!isUtf8(bytes)) return { ...reading, notes: ['The file is not UTF-8.'] };
-      const [excel] = byId('utf8-as-1250').apply(text);
-      if (marked || !excel || text.includes('\n')) return reading;
-      // Windows-1250 leaves a few bytes without a letter.
-      const opened = excel.replace(/[\x80-\x9f]/g, '\uFFFD');
-      return { ...reading, notes: [`Excel on a Hungarian Windows opens this as ${opened}, because the file has no byte order mark.`] };
+      const name = text.includes(person.name) ? person.name : text;
+      const [excel] = byId('utf8-as-1250').apply(name);
+      if (marked || !excel || name.includes('\n')) return reading;
+      return { ...reading, notes: [`Excel on a Hungarian Windows opens this as ${excel}, because the file has no byte order mark.`] };
     },
   };
 }

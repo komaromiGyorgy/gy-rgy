@@ -1,7 +1,8 @@
 // Just enough HTML reading to see what a browser would show as text.
 import { entityName, western } from '../damage.ts';
 
-const named = new Map([['amp', '&'], ['lt', '<'], ['gt', '>'], ['quot', '"'], ['apos', "'"], ['nbsp', '\xa0']]);
+const named = new Map([['amp', '&'], ['lt', '<'], ['gt', '>'], ['quot', '"'], ['apos', "'"], ['nbsp', '\xa0'],
+  ['lsquo', '‘'], ['rsquo', '’'], ['ldquo', '“'], ['rdquo', '”'], ['ndash', '–'], ['mdash', '—'], ['hellip', '…']]);
 for (let code = 0xa0; code <= 0x17f; code++) {
   const name = entityName(String.fromCharCode(code));
   if (name) named.set(name, String.fromCharCode(code));
@@ -70,4 +71,9 @@ export function htmlText(html: string, selector?: string): string | null {
     }
   }
   return depth ? tidy(text) : null;
+}
+
+/** The name itself when the text differs from it only in white space that a browser draws as one space. */
+export function asDrawn(text: string, name: string): string {
+  return text.replace(/\s+/g, ' ').trim() === name ? name : text;
 }

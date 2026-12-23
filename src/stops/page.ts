@@ -1,6 +1,6 @@
 import type { Person } from '../people.ts';
 import type { Stop } from '../run.ts';
-import { htmlText } from './html.ts';
+import { asDrawn, htmlText } from './html.ts';
 
 export interface PageOptions {
   path: (person: Person) => string;
@@ -15,7 +15,7 @@ export function page(title: string, options: PageOptions): Stop {
       const path = options.path(person);
       const text = htmlText(await run.text(path), options.pick);
       if (text === null) throw new Error(`nothing matches ${options.pick} on ${path}`);
-      return { text, document: !options.pick };
+      return options.pick ? { text: asDrawn(text, person.name) } : { text, document: true };
     },
   };
 }
