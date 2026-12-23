@@ -8,37 +8,50 @@ import { explain } from './explain.ts';
 import { html } from './report/html.ts';
 import { report, typed, whole, why } from './report/text.ts';
 import { run, type Config } from './run.ts';
+import { madeBy } from './stops/made.ts';
 
 const usage = `Usage:
   gy-rgy run [config] [--names "Name,Name"] [--html file] [--json]
+  gy-rgy try <file>   [--names "Name,Name"] [--html file] [--json]
   gy-rgy why "<right name>" "<what came out>"
 
-The config is gy-rgy.config.js unless another file is named.
+run follows names through a running app. The config is gy-rgy.config.js unless another file is named.
+try gives names to every function that a file exports, and reads what comes back.
 Exit code: 0 every name came out whole, 1 something broke, 2 wrong usage or a stop that could not be read.`;
 
 class Usage extends Error {}
 
-async function load(file: string): Promise<Config> {
-  let config: Config;
+async function load(file: string): Promise<Record<string, unknown>> {
   try {
-    config = (await import(pathToFileURL(resolve(file)).href)).default;
+    return await import(pathToFileURL(resolve(file)).href);
   } catch (error) {
     throw new Usage(`could not load ${file}: ${(error as Error).message.split('\n')[0]}`);
   }
+}
+
+async function configIn(file: string): Promise<Config> {
+  const config = (await load(file)).default as Config | undefined;
   if (typeof config?.url !== 'string' || !URL.canParse(config.url) || !config.stops?.length) {
     throw new Usage(`${file} has to export default { url, stops }`);
   }
   return config;
 }
 
-async function runCommand(args: string[]): Promise<number> {
+async function functionsIn(file: string): Promise<Config> {
+  const stops = madeBy(await load(file));
+  if (!stops.length) throw new Usage(`${file} exports no function`);
+  return { url: '', stops };
+}
+
+async function follow(command: 'run' | 'try', args: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
     options: { names: { type: 'string' }, json: { type: 'boolean' }, html: { type: 'string' } },
   });
-  if (positionals.length > 1) throw new Usage('run takes one config file');
-  const config = await load(positionals[0] ?? 'gy-rgy.config.js');
+  const [file = command === 'run' ? 'gy-rgy.config.js' : undefined, ...more] = positionals;
+  if (!file || more.length) throw new Usage(`${command} takes one ${command === 'run' ? 'config file' : 'file'}`);
+  const config = await (command === 'run' ? configIn(file) : functionsIn(file));
   const names = values.names?.split(',').map((name) => name.trim()).filter(Boolean);
   if (names && !names.length) throw new Usage('--names needs at least one name');
   const results = await run(names ? { ...config, names } : config);
@@ -53,7 +66,7 @@ async function main([command, ...rest]: string[]): Promise<number> {
     console.log(usage);
     return 0;
   }
-  if (command === 'run') return runCommand(rest);
+  if (command === 'run' || command === 'try') return follow(command, rest);
   if (command === 'why' && rest.length === 2) {
     const right = rest[0];
     const seen = typed(rest[1]);

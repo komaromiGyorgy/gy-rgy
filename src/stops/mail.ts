@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import PostalMime from 'postal-mime';
 import type { Person } from '../people.ts';
-import type { Stop } from '../run.ts';
+import type { Reading, Stop } from '../run.ts';
 import { western } from '../damage.ts';
 import { htmlText } from './html.ts';
 
@@ -30,18 +30,20 @@ const faultyDecoder = new TextDecoder('windows-1252').decode(Uint8Array.of(0x80)
 const mended = (text: string) =>
   (faultyDecoder ? text.replace(/[\x80-\x9f]/g, (c) => western.chars[c.charCodeAt(0)]) : text);
 
+/** Reads a message that is already there: one part of it, or everything in it that can hold the name. */
+export async function readMail(bytes: Uint8Array, part?: MailOptions['part']): Promise<Reading> {
+  const message = await PostalMime.parse(bytes);
+  const to = (message.to ?? []).map((one) => one.name || one.address).join(', ');
+  if (part === 'to') return { text: mended(to) };
+  // Most mails carry the same text twice, plain and as HTML, and either can be the broken one.
+  const body = [message.text, message.html && htmlText(message.html)];
+  const parts = part === 'subject' ? [message.subject] : part === 'body' ? body : [message.subject, to, ...body];
+  return { text: mended(parts.filter(Boolean).join('\n')), document: true };
+}
+
 export function mail(title: string, options: MailOptions): Stop {
   return {
     title,
-    async read(person) {
-      const message = await PostalMime.parse(await arrived(options.file(person)));
-      if (options.part === 'subject') return { text: mended(message.subject ?? ''), document: true };
-      if (options.part === 'to') {
-        return { text: mended((message.to ?? []).map((to) => to.name || to.address).join(', ')) };
-      }
-      // Most mails carry the same text twice, plain and as HTML, and either can be the broken one.
-      const parts = [message.text, message.html && htmlText(message.html)].filter(Boolean);
-      return { text: mended(parts.join('\n')), document: true };
-    },
+    read: async (person) => readMail(await arrived(options.file(person)), options.part ?? 'body'),
   };
 }

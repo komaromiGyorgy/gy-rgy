@@ -77,6 +77,24 @@ In the cloned repository, type `node dist/cli.js` for `gy-rgy`. In your own proj
 
 [The web page](https://komaromigyorgy.github.io/gy-rgy/) gives the same answer. Nothing you type leaves the browser, and the address keeps both names so you can send it to someone. `npm run site` builds the page as one file, `site/dist/index.html`.
 
+## Try your own functions
+
+`gy-rgy try` needs no server. It gives the twelve people, one after the other, to every function that a file exports, and reads what comes back. The file wraps functions of your project:
+
+```js
+import { badgePdf, slugify, welcomeMail } from './src/members.js';
+
+export const link = (person) => slugify(person.name);
+export const mail = (person) => welcomeMail(person);
+export const badge = (person) => badgePdf(person.name);
+```
+
+```sh
+npx gy-rgy try names.js
+```
+
+A person has a `name`, a `given` and a `family` name and an `email`. A function returns a string, a Buffer or a promise of one. What starts with `%PDF` is read as a PDF, what starts with mail headers as a mail, HTML as a page, an address or a word of `a-z0-9-` as a link, and anything else as text.
+
 ## Describe your own stops
 
 A config file says where a name goes. This is the demo's, shortened. Save it as `gy-rgy.config.js` in an ES module project.

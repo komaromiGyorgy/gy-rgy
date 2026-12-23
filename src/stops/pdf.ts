@@ -1,6 +1,6 @@
 import { extractTextItems, getDocumentProxy } from 'unpdf';
 import type { Person } from '../people.ts';
-import type { Stop } from '../run.ts';
+import type { Reading, Stop } from '../run.ts';
 
 export interface PdfOptions {
   path: (person: Person) => string;
@@ -34,18 +34,17 @@ export function joinRuns(runs: Run[]): string {
   }).filter(Boolean).join('\n');
 }
 
+/** Reads a PDF that is already there. */
+export async function readPdf(bytes: Uint8Array): Promise<Reading> {
+  const document = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 });
+  try {
+    const { items } = await extractTextItems(document);
+    return { text: items.map(joinRuns).join('\n'), document: true };
+  } finally {
+    await document.loadingTask.destroy();
+  }
+}
+
 export function pdf(title: string, options: PdfOptions): Stop {
-  return {
-    title,
-    async read(person, run) {
-      const bytes = await run.get(options.path(person));
-      const document = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 });
-      try {
-        const { items } = await extractTextItems(document);
-        return { text: items.map(joinRuns).join('\n'), document: true };
-      } finally {
-        await document.loadingTask.destroy();
-      }
-    },
-  };
+  return { title, read: async (person, run) => readPdf(await run.get(options.path(person))) };
 }
