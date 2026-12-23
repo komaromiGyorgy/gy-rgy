@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { damages } from './damage.ts';
 import { explain } from './explain.ts';
 import { html } from './report/html.ts';
-import { report, whole, why } from './report/text.ts';
+import { report, typed, whole, why } from './report/text.ts';
 import { run, type Config } from './run.ts';
 
 const usage = `Usage:
@@ -54,7 +54,8 @@ async function main([command, ...rest]: string[]): Promise<number> {
   }
   if (command === 'run') return runCommand(rest);
   if (command === 'why' && rest.length === 2) {
-    const [right, seen] = rest;
+    const right = rest[0];
+    const seen = typed(rest[1]);
     const found = explain(right, seen);
     console.log(why(right, found));
     return found && !found.steps.length ? 0 : 1;

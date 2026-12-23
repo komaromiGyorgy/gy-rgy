@@ -68,6 +68,11 @@ test('control characters are shown, never sent to the terminal', async () => {
   assert.doesNotMatch(out, /\x18/);
 });
 
+test('a control picture copied from a report is read as the character it stands for', async () => {
+  const { out } = await gyrgy('why', 'Ștefan', '\u2418tefan');
+  assert.match(out, /^Only the low byte was kept\./);
+});
+
 test('wrong usage exits 2', async () => {
   for (const args of [[], ['why', 'only one'], ['nope'], ['why', 'a', 'b', 'c']]) {
     const { code, err } = await gyrgy(...args);

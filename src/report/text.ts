@@ -17,6 +17,11 @@ export function visible(text: string): string {
     .replace(/[\x80-\x9f]/g, (c) => `<${hex(code(c))}>`);
 }
 
+/** The other way: a picture of a control character, copied from a report, is that character. */
+export function typed(text: string): string {
+  return text.replace(/[\u2400-\u241f]/g, (c) => String.fromCharCode(code(c) - 0x2400)).replace(/\u2421/g, '\x7f');
+}
+
 const invisible = (char: string) => /[\p{Cc}\p{Cf}\p{Z}]/u.test(char);
 const sign = (char: string) => (invisible(char) ? 'an invisible character' : char);
 
