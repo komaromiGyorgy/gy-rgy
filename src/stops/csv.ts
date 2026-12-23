@@ -51,6 +51,12 @@ function nameIn(rows: string[][], person: Person): string | null {
   return row.filter((cell) => cell !== person.email && cell !== person.id).join('\n');
 }
 
+/** The encoding a file names itself, with the byte order mark of UTF-16, or else UTF-8. */
+export function encodingOf(bytes: Buffer): string {
+  const start = bytes.subarray(0, 2).toString('hex');
+  return start === 'fffe' ? 'utf-16le' : start === 'feff' ? 'utf-16be' : 'utf-8';
+}
+
 function isUtf8(bytes: Buffer): boolean {
   try {
     new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -67,10 +73,13 @@ export function csv(title: string, options: CsvOptions): Stop {
     async read(person, run) {
       const bytes = options.path ? await run.get(options.path) : await readFile(options.file!);
       const marked = bytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf]));
-      const all = new TextDecoder('utf-8').decode(bytes);
+      const encoding = encodingOf(bytes);
+      const all = new TextDecoder(encoding).decode(bytes);
       const named = nameIn(parseCsv(all), person);
       const text = named ?? all;
       const reading = { text, document: named === null };
+      // Excel goes by the byte order mark, so there is nothing to warn of.
+      if (encoding !== 'utf-8') return reading;
       if (!isUtf8(bytes)) return { ...reading, notes: ['The file is not UTF-8.'] };
       const name = text.includes(person.name) ? person.name : text;
       const [excel] = byId('utf8-as-1250').apply(name);

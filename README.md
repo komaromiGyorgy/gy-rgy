@@ -122,7 +122,7 @@ Stops run in the order given, one person at a time, so a later stop can read wha
 | `page(title, { path, pick })` | HTML as sent, without running scripts. `pick` is a tag, `#id` or `.class`. |
 | `link(title, { path, pick })` | A link made from the name, on a page. Plain letters are right in it, lost ones are not. An `<a>` with other words on it is read by its address. |
 | `mail(title, { file, part })` | An `.eml` file: `body`, `subject` or `to`. It waits five seconds for the file. |
-| `csv(title, { path })` or `csv(title, { file })` | The row with the person's address. It also warns when there is no byte order mark. |
+| `csv(title, { path })` or `csv(title, { file })` | The row with the person's address, in UTF-8, or in UTF-16 with a byte order mark. It warns when a file in UTF-8 has no byte order mark. |
 | `pdf(title, { path })` | The text inside a PDF, put back in reading order. |
 
 Exit code 0 means every name came out whole, 1 means something broke, 2 means wrong usage or a stop that could not be read.

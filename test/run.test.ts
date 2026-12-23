@@ -262,6 +262,19 @@ describe('single stops', () => {
     ]]);
   });
 
+  test('a CSV in UTF-16 is read by its byte order mark, and has no note', async () => {
+    const list = '\uFEFF"id"\t"name"\t"email"\r\n"1"\t"Erdős Győző"\t"person-01@example.test"\r\n';
+    const little = Buffer.from(list, 'utf16le');
+    for (const bytes of [little, Buffer.from(little).swap16()]) {
+      reply('/wide.csv', 'text/csv; charset=utf-16', bytes);
+      const got = await read('Erdős Győző', csv('C', { path: '/wide.csv' }));
+      assert.deepEqual([got.seen, got.steps, got.notes], ['Erdős Győző', [], []], bytes.subarray(0, 2).toString('hex'));
+    }
+    // damage in it is still seen
+    reply('/wide.csv', 'text/csv', Buffer.from(list.replace('Erdős Győző', 'Erd?s Gy?z?'), 'utf16le'));
+    assert.deepEqual((await read('Erdős Győző', csv('C', { path: '/wide.csv' }))).steps, ['question-marks']);
+  });
+
   test('CSV columns for given and family names are put together', async () => {
     reply('/two.csv', 'text/csv', '\uFEFFemail,given name,family name\nperson-13@example.test,Ana,Pop\n');
     assert.equal((await read('Ana Pop', csv('C', { path: '/two.csv' }))).seen, 'Ana Pop');
