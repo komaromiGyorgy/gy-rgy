@@ -210,10 +210,9 @@ test('the HTML report sets a link under the letters it was made from, and marks 
   assert.match(whole, /<tr role="row" class="whole aligned">/);
   assert.doesNotMatch(whole, /class="l x"|class="fault"/);
   assert.match(whole, /<span class="sr">Came out as <span translate="no">lukasz-wojcik<\/span>, with every letter still there\.<\/span>/);
-  // what cannot stand under its letters is one string
-  for (const [name, seen] of [['Komáromi György', 'gyorgy-komaromi'], ['王小明', 'member']]) {
-    assert.match(html([stop(name, seen)]), new RegExp(`<td role="cell" class="one text" translate="no">${seen}</td>`));
-  }
+  // What cannot stand under its letters is one piece. If it is wrong, the whole name stands above it.
+  assert.match(html([stop('Komáromi György', 'gyorgy-komaromi')]), /<td role="cell" class="one text" translate="no">gyorgy-komaromi<\/td>/);
+  assert.match(html([stop('王小明', 'member')]), /<span class="fix" aria-hidden="true">王小明<\/span><span class="wrong">member<\/span><\/td>/);
 });
 
 test('a mark nobody sees is shown', () => {

@@ -1,7 +1,7 @@
 // The page: two fields, and the answer under them.
 import { byId } from '../src/damage.ts';
 import { explain, passages } from '../src/explain.ts';
-import { broken, columnWidth, escape, letter, lineUp, spoken, width } from '../src/report/row.ts';
+import { broken, columnWidth, escape, letter, lineUp, piece, spoken, width } from '../src/report/row.ts';
 import { detail, fixLine, typed, visible } from '../src/report/text.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -29,9 +29,9 @@ function answer(): void {
   const letters = `<p class="sr">${escape(spokenLine)}</p>` + (cells
     ? `<div class="line" translate="no" aria-hidden="true">${cells.map((cell) =>
       `<span class="l${broken(cell) ? ' x' : ''}">${letter(cell)}</span>`).join('')}</div>`
-    : `<p class="one" translate="no" aria-hidden="true">${escape(visible(came))}</p>`);
+    : `<p class="one" translate="no" aria-hidden="true">${piece(name, came)}</p>`);
   // The letters shrink to fit one line, down to a size that can still be read. Past that they wrap.
-  const units = cells ? Math.min(cells.reduce((sum, cell) => sum + columnWidth(cell), 0), 24) : width(came);
+  const units = Math.min(cells ? cells.reduce((sum, cell) => sum + columnWidth(cell), 0) : width(visible(came)), 24);
 
   const texts = passages(name, found.steps, came);
   const reasons = ids.map(byId).map((step, i) => {
@@ -42,11 +42,16 @@ function answer(): void {
   show(found.steps.map((step) => step.title).join(', then '), letters, reasons, units);
 }
 
-/** Puts the names from the address into the fields. */
+// Whether the fields hold the example that the page starts with, and nobody has asked anything yet.
+let untouched = false;
+
+/** Puts the names from the address into the fields. Without any, the first example shows what the page does. */
 function fromAddress(): void {
   const values = new URLSearchParams(location.hash.slice(1));
-  right.value = values.get('right') ?? '';
-  seen.value = values.get('seen') ?? '';
+  untouched = !values.has('right') && !values.has('seen');
+  const example = document.querySelector('button')!.dataset;
+  right.value = untouched ? example.right! : values.get('right') ?? '';
+  seen.value = untouched ? example.seen! : values.get('seen') ?? '';
   answer();
 }
 
@@ -57,7 +62,9 @@ function toAddress(): void {
 
 let waiting: ReturnType<typeof setTimeout>;
 for (const field of [right, seen]) {
+  field.addEventListener('click', () => untouched && field.select());
   field.addEventListener('input', () => {
+    untouched = false;
     toAddress();
     clearTimeout(waiting);
     waiting = setTimeout(answer, 150);
@@ -65,6 +72,7 @@ for (const field of [right, seen]) {
 }
 for (const button of document.querySelectorAll('button')) {
   button.addEventListener('click', () => {
+    untouched = false;
     right.value = button.dataset.right!;
     seen.value = button.dataset.seen!;
     toAddress();

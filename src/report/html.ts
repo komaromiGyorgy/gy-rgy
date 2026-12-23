@@ -2,7 +2,7 @@
 import { letters } from '../letters.ts';
 import { readLink } from '../link.ts';
 import type { Result } from '../run.ts';
-import { broken, columnWidth, escape, explanation, letter, letterStyles, lineUp, width } from './row.ts';
+import { broken, columnWidth, escape, explanation, letter, letterStyles, lineUp, piece, width } from './row.ts';
 import { headline, visible } from './text.ts';
 
 const styles = `${letterStyles}
@@ -25,7 +25,7 @@ th { grid-column: 1; font-size: .875rem; font-weight: 400; text-align: left; ali
 td.l, td.one { font-size: var(--size); }
 tr.whole td.l, tr.whole td.one.text { color: var(--faint); }
 td.one { grid-column: 2 / -2; contain: inline-size; line-height: 1.25; overflow-wrap: anywhere; white-space: pre-wrap; }
-td.one.text { font-size: min(24px, calc(var(--size) * .72)); }
+td.one.long { font-size: min(24px, calc(var(--size) * .72)); }
 td.one.none { font-size: .875rem; color: var(--faint); align-self: end; padding-bottom: .2rem; }
 /* it starts at the top and may grow past the letters, so opening it moves nothing */
 td.say { grid-column: -2 / -1; grid-row: 1 / 3; font-size: .875rem; padding-left: 1.5rem; align-self: start; overflow-wrap: anywhere; }
@@ -64,7 +64,9 @@ function block(result: Result, number: number): string {
         middle = cells.map((cell) =>
           `<td role="cell" class="l${broken(cell) ? ' x' : ''}" translate="no">${letter(cell)}</td>`).join('');
       } else {
-        middle = `<td role="cell" class="one text" translate="no">${escape(visible(stop.seen))}</td>`;
+        const long = width(visible(stop.seen)) > width(name) * 1.5;
+        const text = whole ? escape(visible(stop.seen)) : piece(name, stop.seen);
+        middle = `<td role="cell" class="one text${long ? ' long' : ''}" translate="no">${text}</td>`;
       }
       say = !whole ? `<span class="sr">Came out as ${seen}.</span>${explanation(name, stop.seen, stop.steps)}`
         : stop.seen === name ? '<span class="sr">Came out whole.</span>'

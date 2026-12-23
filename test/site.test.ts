@@ -51,10 +51,26 @@ describe('the page', () => {
     assert.equal(await tab.locator('h1').innerText(), 'What happened to this name?');
     assert.equal(await name().count(), 1);
     assert.equal(await came().count(), 1);
-    assert.equal(await verdict().innerText(), '');
+  });
+
+  test('starts with what its own name comes from', async () => {
+    assert.equal(await name().inputValue(), 'György');
+    assert.equal(await came().inputValue(), 'gy-rgy');
+    assert.equal(await verdict().innerText(), 'Letters lost in a link');
+    assert.match((await tab.locator('#letters .sr').allTextContents()).join(), /ö came out as -/);
+    assert.equal(new URL(tab.url()).hash, '');
+    // One click is enough to type over it, but not over a name that somebody typed.
+    const selected = () => tab.evaluate(() => getSelection()!.toString());
+    await name().click();
+    assert.equal(await selected(), 'György');
+    await name().pressSequentially('Zoë');
+    await name().click();
+    assert.equal(await selected(), '');
+    await tab.goto(url);
   });
 
   const examples: [string, string, string][] = [
+    ['gy-rgy', 'Letters lost in a link', 'ö came out as -'],
     ['GyĂ¶rgy', 'UTF-8 read as Windows-1250', 'ö came out as Ă¶'],
     ['ErdQs', 'Only the low byte was kept', 'ő came out as Q'],
     ['ªtefan Þurcanu', 'Turkish letters in a Romanian name, then Central European bytes read as Western ones', 'Ș came out as ª'],
@@ -107,7 +123,7 @@ describe('the page', () => {
     await came().fill('');
     await came().pressSequentially('Gy%C3%B6rgy', { delay: 10 });
     // On a slow machine a half-typed name gets its own answer first, so this waits for the last one.
-    await tab.locator('#letters .one', { hasText: /^Gy%C3%B6rgy$/ }).waitFor({ timeout: 5000 });
+    await tab.locator('#letters .wrong', { hasText: /^Gy%C3%B6rgy$/ }).waitFor({ timeout: 5000 });
     assert.equal(await verdict().innerText(), 'Link codes shown as text');
   });
 

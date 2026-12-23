@@ -4,6 +4,7 @@ import { align, type Cell } from '../align.ts';
 import { byId, type Damage } from '../damage.ts';
 import { passages } from '../explain.ts';
 import { letters } from '../letters.ts';
+import { readLink } from '../link.ts';
 import type { Verdict } from '../run.ts';
 import { detail, faults, fixLine, visible } from './text.ts';
 
@@ -16,11 +17,12 @@ const shown = (text: string) => escape(visible(text));
 const rightToLeft = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 
 // What these make of a name has too little of its shape.
-const unlike = new Set(['slug', 'link-letters', 'link-empty', 'url-codes', 'mail-word', 'order']);
+const unlike = new Set(['slug', 'link-empty', 'url-codes', 'mail-word', 'order']);
 
 /** The cells under the right letters, or null when the two have too different a shape to line up. */
 export function lineUp(right: string, seen: string, steps: string[]): Cell[] | null {
   if (steps.some((id) => unlike.has(id)) || rightToLeft.test(right)) return null;
+  if (steps.at(-1) === 'link-letters') return steps.length === 1 ? readLink(right, seen).cells : null;
   const cells = align(right, seen);
   const same = cells.filter((cell) => cell.right === cell.seen).length;
   // PDF text that is out of step holds other letters, not these letters broken, until the font ends the run.
@@ -56,6 +58,13 @@ export function letter(cell: Cell): string {
   return `<span class="fix" aria-hidden="true">${cell.right === ' ' ? '\u2423' : shown(cell.right)}</span>` +
     `<span class="got" aria-hidden="true">${got}</span><span class="caret" aria-hidden="true"></span>` +
     `<span class="sr">${escape(spoken(cell))}</span>`;
+}
+
+/** What cannot be read letter by letter, in one piece. Like a proofreader, it then gets the whole right name above it. */
+export function piece(right: string, seen: string): string {
+  // A whole sentence is not a name.
+  if (seen.length > Math.max(40, right.length * 2)) return shown(seen);
+  return `<span class="fix" aria-hidden="true">${escape(right)}</span><span class="wrong">${shown(seen)}</span>`;
 }
 
 const wide = /[\u1100-\u11ff\u2e80-\u9fff\ua960-\ua97f\uac00-\ud7ff\uf900-\ufaff\uff00-\uff60]/;
@@ -99,6 +108,7 @@ body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.45 system-ui
 .fix { display: block; color: var(--pen); font-size: .62em; line-height: 1.1; }
 .caret { display: block; position: absolute; left: 50%; bottom: -.2em; width: .22em; height: .22em; margin-left: -.11em;
   border: solid var(--pen); border-width: max(2px, .055em) 0 0 max(2px, .055em); transform: rotate(45deg); }
+.wrong { border-bottom: max(2px, .055em) solid var(--pen); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fault { margin: 0; }
 summary { cursor: pointer; width: fit-content; text-decoration: underline; text-underline-offset: .22em; }

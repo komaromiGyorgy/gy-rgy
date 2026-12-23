@@ -130,6 +130,8 @@ describe('in a browser', () => {
     assert.match(arabic, /<tr role="row" class="whole">.*<td role="cell" class="one text" translate="no">محمد علي<\/td>/);
     assert.match(arabic, /UTF-8 read as Windows-1252/);
     assert.doesNotMatch(arabic, /<td role="cell" class="l/);
+    // What came out wrong has the right name above it, as a whole.
+    assert.equal(arabic.match(/<span class="fix" aria-hidden="true">محمد علي<\/span><span class="wrong">/g)?.length, 1);
   });
 
   test('a space that only looks like one is shown by its number', () => {

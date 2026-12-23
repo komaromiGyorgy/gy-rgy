@@ -11,8 +11,8 @@
 main { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
 h1 { font-size: 2.25rem; line-height: 1.15; margin: 0 0 1.25rem; }
 ul { list-style: none; margin: 0 0 2rem; padding: 0; }
-li { margin: .2rem 0; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: .15rem 0; text-align: left; cursor: pointer;
+li { margin: .25rem 0; line-height: 1.5rem; }
+button { font: inherit; line-height: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer;
   text-decoration: underline; text-decoration-color: var(--pen); text-underline-offset: .22em; }
 button:hover { color: var(--pen); }
 label { display: block; margin-top: 1.25rem; font-size: .875rem; color: var(--faint); }
@@ -23,7 +23,7 @@ input:focus-visible { outline: none; border-bottom-color: var(--pen); box-shadow
 #letters { font-size: min(40px, calc((min(100vw, 44rem) - 2.75rem) / var(--u, 10))); }
 .line { display: flex; flex-wrap: wrap; align-items: flex-end; padding-bottom: .35em; }
 .line .l { display: block; }
-.one { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.one { margin: 0 0 .35em; line-height: 1.25; overflow-wrap: anywhere; white-space: pre-wrap; }
 #reasons { overflow-wrap: anywhere; }
 #reasons p { margin: .5rem 0; }
 #reasons h2 { font-size: 1rem; margin: 1.25rem 0 0; }
@@ -37,6 +37,7 @@ a { color: inherit; }
 <main>
 <h1>What happened to this name?</h1>
 <ul>
+<li><button type="button" data-right="György" data-seen="gy-rgy">György came out as gy-rgy</button></li>
 <li><button type="button" data-right="György" data-seen="GyĂ¶rgy">György came out as GyĂ¶rgy</button></li>
 <li><button type="button" data-right="Erdős" data-seen="ErdQs">Erdős came out as ErdQs</button></li>
 <li><button type="button" data-right="Ștefan Țurcanu" data-seen="ªtefan Þurcanu">Ștefan Țurcanu came out as ªtefan Þurcanu</button></li>
