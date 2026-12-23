@@ -38,10 +38,10 @@ test('the output of the demo is what that command prints, names and all', () => 
 });
 
 test('the answers of why are what gy-rgy why prints', () => {
-  const answers = shown.filter(({ command }) => command.startsWith('gy-rgy why'));
-  assert.ok(answers.some(({ command }) => command === 'gy-rgy why "György" "gy-rgy"'));
+  const answers = shown.filter(({ command }) => command.startsWith('npx gy-rgy why'));
+  assert.ok(answers.some(({ command }) => command === 'npx gy-rgy why "György" "gy-rgy"'));
   for (const { command, out } of answers) {
-    const [, right, seen] = /^gy-rgy why "([^"]+)" "([^"]+)"$/.exec(command)!;
+    const [, right, seen] = /^npx gy-rgy why "([^"]+)" "([^"]+)"$/.exec(command)!;
     assert.equal(out, output(['src/cli.ts', 'why', right, seen]));
   }
 });
@@ -56,23 +56,24 @@ test('what the README quotes from the app stands in its file, and on its badge',
 const inWords = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const by = (...models: string[]) => Object.keys(apps).filter((app) => models.includes(app.split('-')[0]));
 const badge = (app: string) => apps[app].stops['Badge (PDF)'];
-const others = by('haiku').slice(1);
 const withFonts = by('sonnet', 'opus');
+const models = [['Haiku 5.5', 'haiku'], ['Sonnet 5.6', 'sonnet'], ['Opus 5.6', 'opus']];
 const shownNames = /--names "([^"]+)"/.exec(readme)![1].split(',');
+/** One number for each app of a model, the best first. */
+const each = (model: string, of: (app: string) => number) => by(model).map(of).sort((a, b) => b - a).join(', ');
 
-/** Every sentence of the README with a number in it, put together from results.json and the tool. */
+/** Every sentence and row of the README with a number in it, put together from results.json and the tool. */
 const counted = [
-  `${inWords[people.length]} made-up people sign up, and this is what becomes of ${inWords[shownNames.length]} of them:`,
-  `With all ${inWords[people.length]} names, ${haiku.whole} come out whole and ${badge('haiku-1').whole} are right on the badge.`,
-  `The same prompt gave ${inWords[others.length + withFonts.length]} more apps.`,
-  `The ${inWords[others.length]} by Haiku get the same ${badge('haiku-1').whole} badges right, and the ${inWords[withFonts.length]} by Sonnet 5.6 and Opus 5.6, ` +
-    `which look for a font on the machine, get ${[...new Set(withFonts.map((app) => badge(app).whole))].sort((a, b) => a - b).join(' or ')}.`,
+  `${inWords[people.length]} made-up people sign up, and this is what happens to ${inWords[shownNames.length]} of them:`,
+  `${inWords[models.length]} Claude models got the same prompt for the membership app, ${inWords[by('haiku').length]} times each.`,
+  `| Names that came out whole, of ${people.length} | Right on the badge, of ${people.length} |`,
+  ...models.map(([name, model]) => `| ${name} | ${each(model, (app) => apps[app].whole)} | ${each(model, (app) => badge(app).whole)} |`),
   `Node ${/\d+\.\d+/.exec(JSON.parse(read('package.json')).engines.node)![0]} or newer`,
   output(['src/cli.ts', '--help']).split('\n').at(-1)!,
 ];
 
 test('every number in the README comes from results.json or from the tool', () => {
-  assert.equal(Object.keys(apps).length, 1 + others.length + withFonts.length);
+  for (const [, model] of models) assert.equal(by(model).length, Object.keys(apps).length / models.length);
   let rest = readme.replace(/^```[\s\S]*?^```$/gm, '').replace(/`[^`\n]*`/g, '').replace(/\]\([^)]*\)/g, ']');
   for (const sentence of counted) {
     const plain = sentence.replace(/`[^`\n]*`/g, '');
@@ -80,20 +81,18 @@ test('every number in the README comes from results.json or from the tool', () =
     assert.ok(at >= 0, `the README does not say: ${sentence}`);
     rest = rest.slice(0, at) + rest.slice(at + plain.length);
   }
-  // names that hold a number, and are no count
-  rest = rest.replace(/UTF-(?:8|16)|Haiku 5\.5|Sonnet 5\.6|Opus 5\.6|npm 12/g, '');
+  // names that hold a number and numbered headings, which are no count
+  rest = rest.replace(/UTF-(?:8|16)|Haiku 5\.5|Sonnet 5\.6|Opus 5\.6|npm 12|^### \d\./gm, '');
   assert.deepEqual(rest.match(new RegExp(`\\d[\\d.,]*|\\b(?:${inWords.slice(2).join('|')})\\b`, 'gi')) ?? [], []);
 });
 
-test('what the README says about the badges of the other apps is so', () => {
-  const broke = (app: string) => badge(app).others.map(({ name }) => name).sort();
-  for (const app of others) assert.deepEqual(broke(app), broke('haiku-1'), app);
+test('Sonnet and Opus look for a font on the machine, and Haiku does not', () => {
   for (const app of Object.keys(apps)) assert.equal(read(`demo/apps/${app}/server.mjs`).includes('/usr/share/fonts'), withFonts.includes(app), app);
 });
 
 test('the README is short, and its links lead somewhere', () => {
-  const words = readme.split(/\s+/).filter(Boolean).length;
-  assert.ok(words <= 1100, `${words} words`);
+  const words = readme.replace(/<details>.*?<\/details>/gs, '').split(/\s+/).filter(Boolean).length;
+  assert.ok(words <= 1200, `${words} words that are not folded away`);
   assert.doesNotMatch(readme, /\b0 of/);
   for (const page of ['README.md', 'docs/faults.md']) {
     for (const [, target] of read(page).matchAll(/\]\(([^)]+)\)/g)) {

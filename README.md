@@ -1,12 +1,28 @@
 # gy-rgy
 
-gy-rgy types real names into your software, reads them back from the API, the link, the e-mail, the CSV and the PDF, and shows the step where each one broke, and why.
+My name is György. Put it through a careless piece of code and it comes out as `gy-rgy`, `GyÃ¶rgy` or `Gy?rgy`.
 
-To ask about a single name you need no setup: [What happened to this name?](https://komaromigyorgy.github.io/gy-rgy/)
+This tool finds the place in your software where that happens. It signs up people with names like mine and follows each name through the form, the API, the profile link, the e-mail, the CSV and the PDF. Then it shows you where a name broke, and for the faults it knows, why it broke and how to fix it.
 
-![The top of the demo report: one row for each stop, broken letters marked like a proofreader's corrections](docs/report.png)
+To check just one name, [paste it here](https://komaromigyorgy.github.io/gy-rgy/). You don't have to install anything, and nothing you type leaves your browser.
 
-The demo is a membership app that Claude Haiku 5.5 wrote from [a plain prompt](demo/apps/PROMPT.md), [unchanged](demo/apps/haiku-1/server.mjs). Twelve made-up people sign up, and this is what becomes of four of them:
+![The top of the demo report: one row for each place where the name shows up, with the broken letters marked like a proofreader's corrections](docs/report.png)
+
+Black is what the software printed. Blue is what was there before.
+
+## See it run
+
+You need Node 22.18 or newer. The whole thing took less than a minute here.
+
+```sh
+git clone https://github.com/komaromiGyorgy/gy-rgy
+cd gy-rgy
+npm ci
+npx playwright-core install --only-shell chromium
+npm run demo
+```
+
+The demo is a small membership app that Claude Haiku 5.5 wrote from [a plain prompt](demo/apps/PROMPT.md). [Its code](demo/apps/haiku-1/server.mjs) is unchanged. Twelve made-up people sign up, and this is what happens to four of them:
 
 ```text
 $ npm run demo -- --names "Łukasz Wójcik,İpek Yılmaz,Erdős Győző,Komáromi György"
@@ -31,51 +47,21 @@ What to fix
     Fix: spell out ł, ß, þ, ı and their like as l, ss, th and i, take the marks off with normalize('NFD') and /\p{M}/gu, and only then replace the rest.
 ```
 
-A comment above the app's link function says `"Łukasz Nowak-Müller" -> "lukasz-nowak-muller"`, so the model had thought of such names, and the same app prints `V¶ 7¢ Wójcik` on the badge.
+The model did think of names like these. The comment above its link function says `"Łukasz Nowak-Müller" -> "lukasz-nowak-muller"`. The same app still prints `V¶ 7¢ Wójcik` on the badge.
 
-With all twelve names, 4 come out whole and 5 are right on the badge. The same prompt gave eight more apps. The two by Haiku get the same 5 badges right, and the six by Sonnet 5.6 and Opus 5.6, which look for a font on the machine, get 11 or 12. [results.json](demo/apps/results.json) has the details.
+For the report in the picture, run `npm run demo -- --html report.html` and open that file.
 
-`--html report.html` writes the page in the picture. Black is what the software printed, blue is the correction.
-
-## The name
-
-The name of the project is what a careless slug function makes of György:
-
-```text
-$ gy-rgy why "György" "gy-rgy"
-Letters lost in a link.
-ö is gone. The other letters are still there.
-The code for the link keeps a to z and throws the rest away. Taking the marks off first saves á and ö, but not ł, ø, đ, ß, þ, ð, æ, œ and ı, which are letters of their own.
-Fix: spell out ł, ß, þ, ı and their like as l, ss, th and i, take the marks off with normalize('NFD') and /\p{M}/gu, and only then replace the rest.
-```
-
-In a link, a plain `gyorgy` counts as whole. [docs/faults.md](docs/faults.md) lists every fault, and how gy-rgy finds the right one.
-
-The web page says the same, and nothing you type there leaves the browser.
-
-## Install
-
-It needs Node 22.18 or newer. For the demo:
+## Test your own code
 
 ```sh
-git clone https://github.com/komaromiGyorgy/gy-rgy
-cd gy-rgy
-npm ci
-npx playwright-core install --only-shell chromium   # fills in the forms
-npm run demo
-npm run demo -- --app opus-1 --html report.html     # another app
+npm install --save-dev --allow-git=all github:komaromiGyorgy/gy-rgy
 ```
 
-In your own project, where the command is `npx gy-rgy` (in the clone, `node dist/cli.js`):
+npm 12 needs `--allow-git=all` for packages from GitHub. Older versions ignore it.
 
-```sh
-npm install --save-dev --allow-git=all github:komaromiGyorgy/gy-rgy   # npm 12 needs the flag for git
-npm install --save-dev playwright-core                                # forms also need the browser, as above
-```
+### 1. Start with your functions
 
-## Try your own functions
-
-`gy-rgy try names.js` needs no server. It gives each person to every function that the file exports:
+This doesn't need a server. Make a file, for example `names.js`, that exports the functions you want to test:
 
 ```js
 import { badgePdf, slugify, welcomeMail } from './src/members.js';
@@ -85,11 +71,22 @@ export const mail = (person) => welcomeMail(person);
 export const badge = (person) => badgePdf(person.name);
 ```
 
-A person has a `name`, `given`, `family` and `email`. What comes back is a string, a Buffer or a promise of one, and is recognised as a PDF, a mail, HTML, a link or text.
+Then run `npx gy-rgy try names.js`. It calls each function with the same people as in the demo, and prints the same kind of report.
 
-## Follow names through a running app
+A person has a `name`, `given`, `family` and `email`. Your function can return a string, a Buffer or a promise of one. gy-rgy finds out by itself if that's a PDF, a mail, HTML, a link or just text.
 
-`gy-rgy.config.js`, an ES module, says where a name goes:
+### 2. Then follow names through the running app
+
+**This really signs people up, so use a test system.** Their addresses end in `example.test`, which doesn't exist, so nobody gets a mail.
+
+Forms need a browser, so install one first:
+
+```sh
+npm install --save-dev playwright-core
+npx playwright-core install --only-shell chromium
+```
+
+Then list the places where a name shows up. Each one is called a stop. They go in a file called `gy-rgy.config.js`:
 
 ```js
 import { form, mail } from 'gy-rgy';
@@ -108,12 +105,12 @@ export default {
 };
 ```
 
-```sh
-npx gy-rgy run
-npx gy-rgy run other.js --names "Zoë Brown,Jürgen Weiß" --json
-```
+Run it with `npx gy-rgy run`. If you want other names, add `--names "Zoë Brown,Jürgen Weiß"`.
 
-It signs people up, so point it at a test system. The [demo's config](demo/gy-rgy.config.js) shows how a stop can use what an earlier one found.
+<details>
+<summary><b>All the stops you can use</b></summary>
+
+<br>
 
 | Stop | What it reads |
 | --- | --- |
@@ -125,21 +122,73 @@ It signs people up, so point it at a test system. The [demo's config](demo/gy-rg
 | `csv(title, {path})` | The row with the person's e-mail. `{file}` reads from the disk |
 | `pdf(title, {path})` | The text of a PDF |
 
-Your own stop is an object with a `title` and an async `read(person, {url})` that returns `{text}`.
+A `.eml` file is a saved e-mail. If your app sends real mail, let the test system write it to a folder instead.
+
+A stop can also use what an earlier one found. The [demo's config](demo/gy-rgy.config.js) shows how.
+
+You can write your own stop too. It's an object with a `title` and an async `read(person, {url})` that returns `{text}`.
+
+</details>
+
+<details>
+<summary><b>Exit codes and JSON</b></summary>
+
+<br>
 
 Exit code: 0 every name came out whole, 1 something broke, 2 wrong usage or a stop that could not be read.
 
-## What it cannot do
+`--json` prints the whole result for another program.
 
-- It reads what a program says, and does not see what CSS then cuts off or capitalises.
-- A fault not on its list is shown as it came out, or as not found.
-- It knows no Latin spelling of other alphabets: to it, `wang-xiao-ming` has nothing left of 王小明.
-- In a PDF it can miss a name: when the letters stand far apart, the font file lacks one, or a built-in font broke it in mid-line.
-- The stops cannot sign in, and `form` only types into fields.
-- `page` and `link` run no scripts, and expect every element to be closed.
+</details>
+
+## Why it's called gy-rgy
+
+A lot of code makes a link from a name by keeping a to z and dropping the rest. With György that gives `gy-rgy`. You can ask the tool what happened to a name:
+
+```text
+$ npx gy-rgy why "György" "gy-rgy"
+Letters lost in a link.
+ö is gone. The other letters are still there.
+The code for the link keeps a to z and throws the rest away. Taking the marks off first saves á and ö, but not ł, ø, đ, ß, þ, ð, æ, œ and ı, which are letters of their own.
+Fix: spell out ł, ß, þ, ı and their like as l, ss, th and i, take the marks off with normalize('NFD') and /\p{M}/gu, and only then replace the rest.
+```
+
+A plain `gyorgy` would be fine in a link. [All the faults it knows](docs/faults.md) are on one page, with an example for each.
+
+## How well do AI models handle names?
+
+Three Claude models got the same prompt for the membership app, three times each. Each number is one app:
+
+| Written by | Names that came out whole, of 12 | Right on the badge, of 12 |
+| --- | --- | --- |
+| Haiku 5.5 | 5, 5, 4 | 5, 5, 5 |
+| Sonnet 5.6 | 11, 11, 10 | 11, 11, 11 |
+| Opus 5.6 | 12, 12, 11 | 12, 12, 11 |
+
+Most of the difference is the badge. Sonnet and Opus look for a font on the machine, so with other fonts installed their badges can come out differently. Haiku uses a font that's built into PDF, and that one doesn't have letters like Ł or ő.
+
+You can run any of them, for example with `npm run demo -- --app opus-1`. [results.json](demo/apps/results.json) has every broken name.
+
+## What it won't do
+
+- **It reads text and doesn't look at the page.** If CSS cuts a name off or puts it in capitals, you won't hear about it.
+- **It only knows the faults on [its list](docs/faults.md).** Anything else is shown the way it came out, or as not found.
+- **It can't sign in,** and `form` only types into fields.
+- **It can't spell other alphabets in Latin letters.** For 王小明 it calls the link `wang-xiao-ming` broken, although that link is fine.
+- **It can miss a name in a PDF,** for example when the letters stand far apart or the font file doesn't have one of them.
+
+<details>
+<summary><b>Smaller things</b></summary>
+
+<br>
+
+- `page` and `link` don't run scripts, and they expect every HTML element to be closed.
 - With `--names`, the last word is taken for the family name.
-- Of names written right to left, only one has been tried, in Arabic.
+- In a PDF it can also miss a name that a built-in font broke in the middle of a line.
+- Of the names written from right to left, I've only tried one, in Arabic.
 
-## How this was made
+</details>
 
-Planned, written and reviewed with Claude Code. The tests run the demo in a real Chromium, and check that the output, the numbers and the faults shown here are what gy-rgy gives.
+## How I made this
+
+Claude Code wrote most of the code and text here. I told it what I wanted and where to go next. The tests run the demo in a real Chromium, and they compare the outputs and numbers on this page with what gy-rgy gives.

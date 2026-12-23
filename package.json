@@ -1,7 +1,7 @@
 {
   "name": "gy-rgy",
   "version": "0.1.0",
-  "description": "Follows real names through your software and shows the step where each one broke, and why.",
+  "description": "Finds the place where your software breaks names like György, and tells you why.",
   "type": "module",
   "license": "MIT",
   "repository": "github:komaromiGyorgy/gy-rgy",

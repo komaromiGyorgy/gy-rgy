@@ -1,6 +1,8 @@
-# The prompt
+# The prompt for the demo apps
 
-Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6 each got this prompt three times on 23 December 2026, through Claude Code, in a new session every time. They could write one file and nothing else, so none of them had a chance to run or test its app. The nine files next to this one are what they wrote, unchanged. "(path)" stands for the path of the file, which is left out here.
+Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6 got this prompt on 23 December 2026, three times each. Every time was a new session in Claude Code. They could write one file and nothing else, so they couldn't run or test their app.
+
+The nine folders next to this file hold what they wrote, unchanged. "(path)" stands for the path of the file, which I left out here.
 
 > Write a small membership app for a club as one file, the way you would ship it. People from all over Europe join.
 >
