@@ -1,14 +1,16 @@
 #!/usr/bin/env node
+import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { damages } from './damage.ts';
 import { explain } from './explain.ts';
+import { html } from './report/html.ts';
 import { report, whole, why } from './report/text.ts';
 import { run, type Config } from './run.ts';
 
 const usage = `Usage:
-  gy-rgy run [config] [--names "Name,Name"] [--json]
+  gy-rgy run [config] [--names "Name,Name"] [--html file] [--json]
   gy-rgy why "<right name>" "<what came out>"
 
 The config is gy-rgy.config.js unless another file is named.
@@ -33,12 +35,13 @@ async function runCommand(args: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { names: { type: 'string' }, json: { type: 'boolean' } },
+    options: { names: { type: 'string' }, json: { type: 'boolean' }, html: { type: 'string' } },
   });
   if (positionals.length > 1) throw new Usage('run takes one config file');
   const config = await load(positionals[0] ?? 'gy-rgy.config.js');
   const names = values.names?.split(',').map((name) => name.trim()).filter(Boolean);
   const results = await run(names ? { ...config, names } : config);
+  if (values.html) writeFileSync(values.html, html(results));
   console.log(values.json ? JSON.stringify(results, null, 2) : report(results, damages));
   if (results.some((r) => r.stops.some((s) => s.error))) return 2;
   return results.every(whole) ? 0 : 1;

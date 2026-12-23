@@ -73,7 +73,9 @@ export function csv(title: string, options: CsvOptions): Stop {
       if (!isUtf8(bytes)) return { ...reading, notes: ['The file is not UTF-8.'] };
       const [excel] = byId('utf8-as-1250').apply(text);
       if (marked || !excel || text.includes('\n')) return reading;
-      return { ...reading, notes: [`Excel on a Hungarian Windows opens this as ${excel}, because the file has no byte order mark.`] };
+      // Windows-1250 leaves a few bytes without a letter.
+      const opened = excel.replace(/[\x80-\x9f]/g, '\uFFFD');
+      return { ...reading, notes: [`Excel on a Hungarian Windows opens this as ${opened}, because the file has no byte order mark.`] };
     },
   };
 }
