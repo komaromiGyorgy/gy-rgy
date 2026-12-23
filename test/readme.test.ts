@@ -57,26 +57,32 @@ test('what the README quotes from the app stands in its file, and on its badge',
 });
 
 const inWords = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-const by = (...models: string[]) => Object.keys(apps).filter((app) => models.includes(app.split('-')[0]));
-const badge = (app: string) => apps[app].stops['Badge (PDF)'];
+const all = Object.keys(apps);
+const by = (...models: string[]) => all.filter((app) => models.includes(app.split('-')[0]));
+/** How many of the names an app got right at one stop. */
+const right = (app: string, stop: string) => apps[app].stops[stop].whole;
+const badges = (some: string[]) => [...new Set(some.map((app) => right(app, 'Badge (PDF)')))].sort((a, b) => a - b).join(' or ');
 const withFonts = by('sonnet', 'opus');
-const models = [['Haiku 5.5', 'haiku'], ['Sonnet 5.6', 'sonnet'], ['Opus 5.6', 'opus']];
+const models = ['haiku', 'sonnet', 'opus'];
 const shownNames = /--names "([^"]+)"/.exec(readme)![1].split(',');
-/** One number for each app of a model, the best first. */
-const each = (model: string, of: (app: string) => number) => by(model).map(of).sort((a, b) => b - a).join(', ');
 
-/** Every sentence and row of the README with a number in it, put together from results.json and the tool. */
+/** Every sentence of the README with a number in it, put together from results.json and the tool. */
 const counted = [
   `${inWords[people.length]} made-up people sign up, and this is what happens to ${inWords[shownNames.length]} of them:`,
-  `${inWords[models.length]} Claude models got the same prompt for the membership app, ${inWords[by('haiku').length]} times each.`,
-  `| Names that came out whole, of ${people.length} | Right on the badge, of ${people.length} |`,
-  ...models.map(([name, model]) => `| ${name} | ${each(model, (app) => apps[app].whole)} | ${each(model, (app) => badge(app).whole)} |`),
+  `## The other ${inWords[all.length - 1]} apps`,
+  `The demo app is one of ${inWords[all.length]}.`,
+  `got the same prompt ${inWords[all.length / models.length]} times each, and this is what happened to the ${inWords[people.length]} names:`,
+  `are right in all ${inWords[all.length]} apps.`,
+  `is right for ${badges(by('haiku'))} of ${people.length} names in the ${inWords[by('haiku').length]} apps by Haiku.`,
+  `The other ${inWords[withFonts.length]} look for a font on the machine and get ${badges(withFonts)} right.`,
+  `is broken for at least one name in ${inWords[all.filter((app) => right(app, 'Profile link') < people.length).length]} of the apps.`,
+  `**Everything is right** in ${inWords[all.filter((app) => apps[app].whole === people.length).length]} of them.`,
   `Node ${/\d+\.\d+/.exec(JSON.parse(read('package.json')).engines.node)![0]} or newer`,
   output(['src/cli.ts', '--help']).split('\n').at(-1)!,
 ];
 
 test('every number in the README comes from results.json or from the tool', () => {
-  for (const [, model] of models) assert.equal(by(model).length, Object.keys(apps).length / models.length);
+  for (const model of models) assert.equal(by(model).length, all.length / models.length);
   let rest = readme.replace(/^```[\s\S]*?^```$/gm, '').replace(/`[^`\n]*`/g, '').replace(/\]\([^)]*\)/g, ']');
   for (const sentence of counted) {
     const plain = sentence.replace(/`[^`\n]*`/g, '');
@@ -89,8 +95,11 @@ test('every number in the README comes from results.json or from the tool', () =
   assert.deepEqual(rest.match(new RegExp(`\\d[\\d.,]*|\\b(?:${inWords.slice(2).join('|')})\\b`, 'gi')) ?? [], []);
 });
 
-test('Sonnet and Opus look for a font on the machine, and Haiku does not', () => {
-  for (const app of Object.keys(apps)) assert.equal(read(`demo/apps/${app}/server.mjs`).includes('/usr/share/fonts'), withFonts.includes(app), app);
+test('what the README says about all apps at once is so', () => {
+  for (const app of all) {
+    for (const stop of ['Sign-up form', 'Member API', 'Welcome e-mail', 'Member list (CSV)']) assert.equal(right(app, stop), people.length, `${app}: ${stop}`);
+    assert.equal(read(`demo/apps/${app}/server.mjs`).includes('/usr/share/fonts'), withFonts.includes(app), app);
+  }
 });
 
 test('the README is short, and its links lead somewhere', () => {

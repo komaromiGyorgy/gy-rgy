@@ -159,17 +159,16 @@ normalize('NFD') and /\p{M}/gu, and only then replace the rest.
 
 A plain `gyorgy` would be fine in a link. [All the faults it knows](docs/faults.md) are on one page, with an example for each.
 
-## How well do AI models handle names?
+## The other eight apps
 
-Three Claude models got the same prompt for the membership app, three times each. Each number is one app:
+The demo app is one of nine. Haiku 5.5, Sonnet 5.6 and Opus 5.6 got the same prompt three times each, and this is what happened to the twelve names:
 
-| Written by | Names that came out whole, of 12 | Right on the badge, of 12 |
-| --- | --- | --- |
-| Haiku 5.5 | 5, 5, 4 | 5, 5, 5 |
-| Sonnet 5.6 | 11, 11, 10 | 11, 11, 11 |
-| Opus 5.6 | 12, 12, 11 | 12, 12, 11 |
+- **Form, API, e-mail and CSV** are right in all nine apps.
+- **The badge** is right for 5 of 12 names in the three apps by Haiku. They use a font that's built into PDF, and it doesn't have letters like Ł or ő. The other six look for a font on the machine and get 11 or 12 right.
+- **The link** is broken for at least one name in four of the apps.
+- **Everything is right** in two of them.
 
-Most of the difference is the badge. Sonnet and Opus look for a font on the machine, so with other fonts installed their badges can come out differently. Haiku uses a font that's built into PDF, and that one doesn't have letters like Ł or ő.
+That's too few apps to say which model is better. With other fonts installed, the badges can also come out differently.
 
 You can run any of them, for example with `npm run demo -- --app opus-1`. [results.json](demo/apps/results.json) has every broken name.
 
