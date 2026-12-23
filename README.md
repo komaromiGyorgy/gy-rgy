@@ -44,7 +44,8 @@ What to fix
   Badge (PDF): A letter too big for a built-in PDF font (3 names)
     Fix: give the PDF a font file that has the letter: doc.font('path/to/font.ttf').
   Profile link: Letters lost in a link (1 name)
-    Fix: spell out ł, ß, þ, ı and their like as l, ss, th and i, take the marks off with normalize('NFD') and /\p{M}/gu, and only then replace the rest.
+    Fix: spell out ł, ß, þ, ı and their like as l, ss, th and i, take the marks off with
+      normalize('NFD') and /\p{M}/gu, and only then replace the rest.
 ```
 
 The model did think of names like these. The comment above its link function says `"Łukasz Nowak-Müller" -> "lukasz-nowak-muller"`. The same app still prints `V¶ 7¢ Wójcik` on the badge.
@@ -149,8 +150,10 @@ A lot of code makes a link from a name by keeping a to z and dropping the rest. 
 $ npx gy-rgy why "György" "gy-rgy"
 Letters lost in a link.
 ö is gone. The other letters are still there.
-The code for the link keeps a to z and throws the rest away. Taking the marks off first saves á and ö, but not ł, ø, đ, ß, þ, ð, æ, œ and ı, which are letters of their own.
-Fix: spell out ł, ß, þ, ı and their like as l, ss, th and i, take the marks off with normalize('NFD') and /\p{M}/gu, and only then replace the rest.
+The code for the link keeps a to z and throws the rest away. Taking the marks off first
+saves á and ö, but not ł, ø, đ, ß, þ, ð, æ, œ and ı, which are letters of their own.
+Fix: spell out ł, ß, þ, ı and their like as l, ss, th and i, take the marks off with
+normalize('NFD') and /\p{M}/gu, and only then replace the rest.
 ```
 
 A plain `gyorgy` would be fine in a link. [All the faults it knows](docs/faults.md) are on one page, with an example for each.

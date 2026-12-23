@@ -25,6 +25,9 @@ function output(args: string[]): string {
   }
 }
 
+/** The README breaks long lines, as a terminal would. */
+const flat = (text: string) => text.replace(/\s+/g, ' ');
+
 /** The commands in the text blocks, with the output shown under each. */
 const shown = [...readme.matchAll(/^```text\n\$ (.+)\n([\s\S]+?)\n```$/gm)].map(([, command, out]) => ({ command, out }));
 
@@ -33,7 +36,7 @@ test('the output of the demo is what that command prints, names and all', () => 
   assert.equal(demo.length, 1);
   const names = /^npm run demo -- --names "([^"]+)"$/.exec(demo[0].command);
   assert.ok(names, demo[0].command);
-  assert.equal(demo[0].out, output(['demo/run.ts', '--names', names[1]]));
+  assert.equal(flat(demo[0].out), flat(output(['demo/run.ts', '--names', names[1]])));
   assert.match(demo[0].out, /Erd 2 w‘Qz/);
 });
 
@@ -42,7 +45,7 @@ test('the answers of why are what gy-rgy why prints', () => {
   assert.ok(answers.some(({ command }) => command === 'npx gy-rgy why "György" "gy-rgy"'));
   for (const { command, out } of answers) {
     const [, right, seen] = /^npx gy-rgy why "([^"]+)" "([^"]+)"$/.exec(command)!;
-    assert.equal(out, output(['src/cli.ts', 'why', right, seen]));
+    assert.equal(flat(out), flat(output(['src/cli.ts', 'why', right, seen])));
   }
 });
 
