@@ -74,8 +74,9 @@ describe('the page', () => {
     await name().fill('György');
     await came().fill('');
     await came().pressSequentially('Gy%C3%B6rgy', { delay: 10 });
-    await answered('Link codes shown as text');
-    assert.equal(await tab.locator('#letters .one').innerText(), 'Gy%C3%B6rgy');
+    // On a slow machine a half-typed name gets its own answer first, so this waits for the last one.
+    await tab.locator('#letters .one', { hasText: /^Gy%C3%B6rgy$/ }).waitFor({ timeout: 5000 });
+    assert.equal(await verdict().innerText(), 'Link codes shown as text');
   });
 
   test('says when nothing explains it, and when nothing happened', async () => {
