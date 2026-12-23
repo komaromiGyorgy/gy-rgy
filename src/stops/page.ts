@@ -13,7 +13,7 @@ export function page(title: string, options: PageOptions): Stop {
     title,
     async read(person, run) {
       const path = options.path(person);
-      const text = htmlText((await run.get(path)).toString('utf8'), options.pick);
+      const text = htmlText(await run.text(path), options.pick);
       if (text === null) throw new Error(`nothing matches ${options.pick} on ${path}`);
       return { text, document: !options.pick };
     },

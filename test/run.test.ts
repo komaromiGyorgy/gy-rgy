@@ -226,6 +226,26 @@ describe('single stops', () => {
     assert.match((await read('György', mail('M', { file: () => join(temp, 'no.eml') }))).error!, /no\.eml/);
   });
 
+  test('a mail in Windows-1252 keeps its own signs on every Node version', async () => {
+    const file = join(temp, 'western.eml');
+    const head = 'Content-Type: text/plain; charset=windows-1252\r\nContent-Transfer-Encoding: 8bit\r\n\r\n';
+    // 0x8A is Š and 0x9E is ž, in the range that Node 22.18 reads as control characters
+    writeFileSync(file, Buffer.concat([Buffer.from(head), Buffer.from([0x8a, 0x61, 0x9e, 0x61])]));
+    assert.equal((await read('Šaža', mail('M', { file: () => file }))).seen, 'Šaža');
+  });
+
+  test('a page is read in the character set it says it is in', async () => {
+    const latin = (text: string) => Buffer.from(text, 'latin1');
+    reply('/header', 'text/html; charset=iso-8859-1', latin('<p id="n">György</p>'));
+    reply('/meta', 'text/html', latin('<meta charset="windows-1250"><p id="n">György</p>'));
+    reply('/equiv', 'text/html', latin('<meta http-equiv="content-type" content="text/html; charset=windows-1252"><p id="n">György</p>'));
+    reply('/silent', 'text/html', latin('<p id="n">György</p>'));
+    for (const path of ['/header', '/meta', '/equiv']) {
+      assert.equal((await read('György', page('P', { path: () => path, pick: '#n' }))).seen, 'György', path);
+    }
+    assert.deepEqual((await read('György', page('P', { path: () => '/silent', pick: '#n' }))).steps, ['not-utf8']);
+  });
+
   test('a CSV with a byte order mark has no note, and can come from a file', async () => {
     const file = join(temp, 'list.csv');
     writeFileSync(file, '\uFEFFemail;full name\r\nperson-13@example.test;"György; the first"\r\n');

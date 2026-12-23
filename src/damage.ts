@@ -20,7 +20,9 @@ interface CodePage {
 // The encoders are the decoders turned round: ask the decoder what each of the 256 bytes is.
 function codePage(label: string): CodePage {
   const all = Uint8Array.from({ length: 256 }, (_, byte) => byte);
-  const chars = [...new TextDecoder(label).decode(all)];
+  // Node 22.18 reads 0x80 to 0x9F of Windows-1252 as control characters, except when it streams.
+  const decoder = new TextDecoder(label);
+  const chars = [...decoder.decode(all, { stream: true }) + decoder.decode()];
   return { chars, bytes: new Map(chars.map((char, byte) => [char, byte])) };
 }
 

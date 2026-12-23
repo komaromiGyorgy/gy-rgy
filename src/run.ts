@@ -7,6 +7,8 @@ export interface RunContext {
   url: string;
   /** Downloads a path under `url`. Throws with the status when the answer is not a success. */
   get(path: string): Promise<Buffer>;
+  /** The same, as text in the character set the answer names, or UTF-8. */
+  text(path: string): Promise<string>;
   /** Something to close when the run is over. */
   onEnd(close: () => Promise<unknown>): void;
 }
@@ -44,7 +46,20 @@ function choose(name: string, i: number): Person {
   return newPerson(wanted, family, given, 'Asked for', 'This name was given for this run.', people.length + i + 1);
 }
 
-async function download(url: string, path: string): Promise<Buffer> {
+/** Decodes as a browser would: by the header, then by a meta tag near the top, then as UTF-8. */
+function decode(bytes: Buffer, type: string): string {
+  const named = /charset\s*=\s*"?([\w.:-]+)/i;
+  const label = (named.exec(type) ?? named.exec(bytes.subarray(0, 1024).toString('latin1').match(/<meta\b[^>]*charset[^>]*>/i)?.[0] ?? ''))?.[1];
+  let decoder: TextDecoder;
+  try {
+    decoder = new TextDecoder(label ?? 'utf-8');
+  } catch {
+    decoder = new TextDecoder('utf-8');
+  }
+  return decoder.decode(bytes, { stream: true }) + decoder.decode();
+}
+
+async function download(url: string, path: string): Promise<{ bytes: Buffer; type: string }> {
   const target = new URL(path, url);
   let response: Response;
   try {
@@ -54,7 +69,7 @@ async function download(url: string, path: string): Promise<Buffer> {
     throw new Error(`could not reach ${target}: ${cause?.code || cause?.message || (error as Error).message}`);
   }
   if (!response.ok) throw new Error(`HTTP ${response.status} from ${target.pathname}`);
-  return Buffer.from(await response.arrayBuffer());
+  return { bytes: Buffer.from(await response.arrayBuffer()), type: response.headers.get('content-type') ?? '' };
 }
 
 /** What became of the name, given what one stop read. */
@@ -78,7 +93,11 @@ export async function run(config: Config): Promise<Result[]> {
   const ends: (() => Promise<unknown>)[] = [];
   const context: RunContext = {
     url: config.url,
-    get: (path) => download(config.url, path),
+    get: async (path) => (await download(config.url, path)).bytes,
+    text: async (path) => {
+      const { bytes, type } = await download(config.url, path);
+      return decode(bytes, type);
+    },
     onEnd: (close) => ends.push(close),
   };
   const results: Result[] = [];

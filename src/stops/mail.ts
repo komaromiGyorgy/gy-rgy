@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import PostalMime from 'postal-mime';
 import type { Person } from '../people.ts';
 import type { Stop } from '../run.ts';
+import { western } from '../damage.ts';
 import { htmlText } from './html.ts';
 
 export interface MailOptions {
@@ -24,16 +25,21 @@ async function arrived(file: string): Promise<Buffer> {
   }
 }
 
+// The mail parser decodes with TextDecoder, which on Node 22.18 gets 0x80 to 0x9F of Windows-1252 wrong.
+const faultyDecoder = new TextDecoder('windows-1252').decode(Uint8Array.of(0x80)) !== '\u20ac';
+const mended = (text: string) =>
+  (faultyDecoder ? text.replace(/[\x80-\x9f]/g, (c) => western.chars[c.charCodeAt(0)]) : text);
+
 export function mail(title: string, options: MailOptions): Stop {
   return {
     title,
     async read(person) {
       const message = await PostalMime.parse(await arrived(options.file(person)));
-      if (options.part === 'subject') return { text: message.subject ?? '' };
+      if (options.part === 'subject') return { text: mended(message.subject ?? '') };
       if (options.part === 'to') {
-        return { text: (message.to ?? []).map((to) => to.name || to.address).join(', ') };
+        return { text: mended((message.to ?? []).map((to) => to.name || to.address).join(', ')) };
       }
-      return { text: message.text ?? htmlText(message.html ?? '') ?? '', document: true };
+      return { text: mended(message.text ?? htmlText(message.html ?? '') ?? ''), document: true };
     },
   };
 }
