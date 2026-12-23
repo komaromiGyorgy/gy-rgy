@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { byId, damages } from '../src/damage.ts';
+import { byId, damages, entityName } from '../src/damage.ts';
 import { explain } from '../src/explain.ts';
 
 // right name, what came out, and the one damage that does it
@@ -75,4 +75,9 @@ test('cutting by bytes can leave half a letter', () => {
 
 test('low bytes read as Windows-1252 are covered too', () => {
   assert.ok(byId('low-byte').apply('王小明').includes('‹\x0F\x0E'));
+});
+
+test('only names that HTML knows are given to letters', () => {
+  assert.equal(entityName('ő'), 'odblac');
+  for (const letter of 'ĔĕģĬĭŎŏ') assert.equal(entityName(letter), null, letter);
 });

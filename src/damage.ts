@@ -67,6 +67,9 @@ const namedLetters: Record<string, string> = {
   đ: 'dstrok', Đ: 'Dstrok', ł: 'lstrok', Ł: 'Lstrok', ı: 'imath', œ: 'oelig', Œ: 'OElig',
 };
 
+// HTML has no name for these, although it has one for the same mark on other letters.
+const nameless = new Set('ĔĕģĬĭŎŏ');
+
 const names = new Map<string, string | null>();
 
 /** The HTML name of a letter (ö is "ouml"), or null when it has none that we know. */
@@ -78,7 +81,7 @@ export function entityName(char: string): string | null {
 
 function lookUp(char: string): string | null {
   if (namedLetters[char]) return namedLetters[char];
-  if (char.codePointAt(0)! > 0x17f) return null;
+  if (char.codePointAt(0)! > 0x17f || nameless.has(char)) return null;
   const [base, mark, more] = char.normalize('NFD');
   if (more || !mark || !/[a-z]/i.test(base) || !marks[mark]) return null;
   return base + marks[mark];
@@ -205,7 +208,7 @@ export const damages: Damage[] = [
     (text) => known.map((has) => Array.from(text, (c) => (has(c) ? c : '?')).join(''))),
   damage('low-byte', 'Only the low byte was kept',
     "Node does this with the 'latin1' and 'ascii' encodings.",
-    'write UTF-8, and say UTF-8 where the text is read.',
+    'Write UTF-8, and say UTF-8 where the text is read.',
     (text) => {
       const low = Array.from({ length: text.length }, (_, i) => text.charCodeAt(i) & 0xff);
       return [String.fromCharCode(...low), decode(low, western)];
@@ -220,14 +223,15 @@ export const damages: Damage[] = [
     (text) => [dropMarks(text), transliterate(text)]),
   damage('letters-dropped', 'Unknown letters deleted',
     'A filter kept only the letters it knew and threw the rest away. Look for a pattern such as [^a-zA-Z] in an input check.',
-    'Match letters with \\p{L} and \\p{M} and the u flag, or do not filter names at all.',
+    'Do not filter names. If you must, match letters with \\p{L} and \\p{M} and the u flag, and let spaces, hyphens and apostrophes through.',
     (text) => known.map((has) => Array.from(text).filter(has).join(''))),
   damage('slug', 'Turned into a link',
     'The name was made into part of a link. What is not a to z or a digit became a hyphen, sometimes after the marks were removed.',
     'Never show a slug as the name. Keep the real name next to the link.',
     (text) => [text, dropMarks(text), transliterate(text)].flatMap((base) => {
       const slug = base.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      return [slug, slug.replace(/^-|-$/g, '')];
+      // Only the capitals are gone: that needs no link to explain it.
+      return slug === text.toLowerCase() ? [] : [slug, slug.replace(/^-|-$/g, '')];
     })),
   damage('html-entities', 'HTML codes shown as text',
     'The text was escaped for HTML twice, or escaped and then shown somewhere that is not HTML, such as a mail subject, a CSV file or a PDF.',
@@ -243,7 +247,7 @@ export const damages: Damage[] = [
     }),
   damage('url-codes', 'Link codes shown as text',
     'The text was encoded to travel in a link or a form and never decoded.',
-    'Decode it once where it arrives, for example with URLSearchParams or decodeURIComponent.',
+    'Decode it once where it arrives. URLSearchParams also turns + into a space; decodeURIComponent does not.',
     (text) => {
       if (/^[\w.~-]*$/.test(text)) return [];
       // A lone half of a surrogate pair cannot be encoded, so it is replaced first.

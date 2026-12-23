@@ -147,6 +147,15 @@ function places(text: string, form: string): number[] {
   return found;
 }
 
+/** A sign with a letter straight after it: in O’Connor the word does not end at the O. */
+const goesOn = /^[^\s\p{L}\p{N}]+\p{L}/u;
+
+/** An ordinary word that may stand near a one-word name, such as rose near Rose or Martin near Martina. */
+function commonWord(name: string, form: Form): boolean {
+  return !name.includes(' ') && /^\p{L}+$/u.test(form.text) &&
+    form.steps.every((step) => step.id === 'capitals' || step.id === 'cut');
+}
+
 /** Forms that are too likely to turn up by chance, or to be a shorter way of writing the name. */
 function tooWeak(name: string, form: Form): boolean {
   const text = form.text;
@@ -171,8 +180,10 @@ export function findName(text: string, right: string): Explanation | null {
     for (const form of level) {
       if (best && form.text.length <= best.seen.length) continue;
       if (tooWeak(name, form)) continue;
+      if (whole.length && commonWord(name, form)) continue;
+      const cut = form.steps.some((step) => step.id === 'cut');
       const free = places(text, form.text).some((at) =>
-        !whole.some((w) => at < w + name.length && w < at + form.text.length));
+        !(cut && goesOn.test(text.slice(at + form.text.length, at + form.text.length + 8))) && !whole.some((w) => at < w + name.length && w < at + form.text.length));
       if (free) best = { steps: form.steps, seen: form.text };
     }
   }

@@ -109,6 +109,20 @@ test('findName finds a damaged name inside a link or a sentence', () => {
   assert.equal(findName('Komáromi Györ | 2', 'Komáromi György')?.seen, 'Komáromi Györ');
 });
 
+test('findName does not take a common word for the name when the name is there', () => {
+  const whole = (name: string) => ({ steps: [], seen: name });
+  assert.deepEqual(findName('Dear Rose, a rose for you. ROSE GARDEN', 'Rose'), whole('Rose'));
+  assert.deepEqual(findName('Martina, invited by Martin', 'Martina'), whole('Martina'));
+  // without a whole copy, or with a form no other word has, it is still damage
+  assert.deepEqual(ids(findName('Dear ROSE,', 'Rose')), ['capitals']);
+  assert.deepEqual(ids(findName('György, see /m/gy-rgy', 'György')), ['slug']);
+});
+
+test('findName does not call it a cut when the word goes on after a sign', () => {
+  assert.equal(findName('Dear Siobhán O’Connor,', "Siobhán O'Connor"), null);
+  assert.equal(findName("Dear Siobhán O\\'Connor,", "Siobhán O'Connor"), null);
+});
+
 test('findName does not call a name cut where a PDF font left an empty character', () => {
   assert.equal(findName('Member badge\nKomáromi Gy\0rgy', 'Komáromi György'), null);
 });
