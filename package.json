@@ -22,6 +22,7 @@
   ],
   "scripts": {
     "build": "tsc",
+    "prepare": "tsc",
     "test": "node --test --test-concurrency=2 \"test/*.test.ts\"",
     "demo": "node demo/run.ts",
     "site": "node site/build.ts"
