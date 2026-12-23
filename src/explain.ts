@@ -133,7 +133,8 @@ export function trace(right: string, steps: Damage[], seen: string): string[] | 
   return walk(right.normalize('NFC'), 0);
 }
 
-const joins = /[\p{L}\p{N}\p{M}]/u;
+// NUL is what a PDF holds for a letter its font lacks, so the word goes on past it.
+const joins = /[\p{L}\p{N}\p{M}\0]/u;
 
 /** Where `form` stands in `text` on its own, not inside a longer word. */
 function places(text: string, form: string): number[] {

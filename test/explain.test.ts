@@ -109,6 +109,10 @@ test('findName finds a damaged name inside a link or a sentence', () => {
   assert.equal(findName('Komáromi Györ | 2', 'Komáromi György')?.seen, 'Komáromi Györ');
 });
 
+test('findName does not call a name cut where a PDF font left an empty character', () => {
+  assert.equal(findName('Member badge\nKomáromi Gy\0rgy', 'Komáromi György'), null);
+});
+
 test('align pairs a broken letter with what it became and leaves the others alone', () => {
   assert.deepEqual(align('György', 'GyÃ¶rgy'), [
     { right: 'G', seen: 'G' }, { right: 'y', seen: 'y' }, { right: 'ö', seen: 'Ã¶' },
