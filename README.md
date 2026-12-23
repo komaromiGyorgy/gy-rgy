@@ -157,6 +157,9 @@ The byte tables are not typed in: they are what `TextDecoder` says about each of
 - It reads what a program says, not what a screen shows. It reads the text inside a PDF, not what the page looks like. A missing web font, or capitals and cutting done by CSS, can go unseen.
 - It only knows the faults above. Anything else is shown as it came out, or as not found.
 - A PDF font file that lacks a letter gets no explanation: PDFKit leaves empty characters, and the name is reported as not found.
+- It cannot sign in. Stops send no cookies or headers, and each `form` starts with a fresh browser page.
+- `form` types into fields. It does not choose from lists or tick boxes.
+- Mail is read from `.eml` files. It does not receive mail itself.
 - A link is judged like any other place, so `annelies-van-der-berg` counts as changed.
 - In a whole page or file, an address or link made from the name counts as a damaged copy, even if a whole copy stands beside it.
 - The byte order mark warning is a rule. No spreadsheet is opened to check it.
