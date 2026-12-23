@@ -25,6 +25,7 @@
     "prepare": "tsc",
     "test": "node --test --test-concurrency=2 \"test/*.test.ts\"",
     "demo": "node demo/run.ts",
+    "apps": "node demo/apps.ts",
     "site": "node site/build.ts"
   },
   "dependencies": {

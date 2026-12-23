@@ -7,35 +7,32 @@ To ask about a single name you need no setup: [What happened to this name?](http
 
 ![The top of the demo report: two names, one row for each stop, broken letters marked like a proofreader's corrections](docs/report.png)
 
-The demo is a small membership app with four ordinary mistakes in it. This is what gy-rgy says about it for three of its twelve made-up people:
+The demo is a membership app that Claude Haiku 5.5 wrote from [this prompt](demo/apps/PROMPT.md), unchanged. This is what gy-rgy says about it for four of its twelve made-up people:
 
 ```text
-$ npm run demo -- --names "Komáromi György,Erdős Győző,Annelies van der Berg"
-1 of 3 names came out whole.
+$ npm run demo -- --names "Komáromi György,Erdős Győző,Łukasz Wójcik,İpek Yılmaz"
+1 of 4 names came out whole.
 
-Komáromi György
-  Profile link       kom-romi-gy-rgy         Letters lost in a link: á, ö
+Komáromi György  whole at every stop
 
 Erdős Győző
-  Profile link       erd-s-gy-z-             Letters lost in a link: ő
-  Welcome e-mail     ErdQs GyQzQ             Only the low byte was kept
   Badge (PDF)        Erd 2 w‘Qz              A letter too big for a built-in PDF font
 
-Annelies van der Berg  whole at every stop
+Łukasz Wójcik
+  Badge (PDF)        V¶ 7¢ Wójcik            A letter too big for a built-in PDF font
+
+İpek Yılmaz
+  Profile link       ipek-y-lmaz             Letters lost in a link: ı
+  Badge (PDF)        V² Y ÆÖ                 A letter too big for a built-in PDF font
 
 What to fix
-  Profile link: Letters lost in a link (2 names)
-    Fix: write ł as l, ß as ss and þ as th first, then take the marks off with normalize('NFD') and /\p{M}/gu, and only then replace the rest.
-  Welcome e-mail: Only the low byte was kept (1 name)
-    Fix: write UTF-8, and say UTF-8 where the text is read.
-  Badge (PDF): A letter too big for a built-in PDF font (1 name)
+  Badge (PDF): A letter too big for a built-in PDF font (3 names)
     Fix: give the PDF a font file that has the letter: doc.font('path/to/font.ttf').
-
-Notes
-  Member list (CSV): Excel on a Hungarian Windows opens this as KomĂˇromi GyĂ¶rgy, because the file has no byte order mark. The same goes for 1 more.
+  Profile link: Letters lost in a link (1 name)
+    Fix: write ł as l, ß as ss, þ as th and ı as i first, then take the marks off with normalize('NFD') and /\p{M}/gu, and only then replace the rest.
 ```
 
-A link may be written plainly, so `annelies-van-der-berg` is whole. It is damaged when a letter is lost on the way.
+A link may be written plainly, so `lukasz-wojcik` is whole. It is damaged when a letter is lost on the way.
 
 With `--html report.html` gy-rgy also writes the page in the picture, which sets each name letter by letter, once for every stop. Black is what the software printed, blue is the correction.
 A character that cannot be seen is shown as a small picture of its name or as its number, such as `<AD>`.
@@ -51,6 +48,7 @@ npm ci
 npx playwright-core install --only-shell chromium   # the demo fills its form in a real browser
 npm run demo
 npm run demo -- --html report.html
+npm run demo -- --app opus-1      # another of the nine apps in demo/apps
 ```
 
 In your own project:
@@ -86,7 +84,7 @@ A config file says where a name goes. This is the demo's, shortened. Save it as 
 ```js
 import { csv, form, json, link, mail, pdf } from 'gy-rgy';
 
-const member = (p) => `email=${encodeURIComponent(p.email)}`;
+const numbers = new Map();
 
 export default {
   url: 'http://localhost:3000',
@@ -97,11 +95,18 @@ export default {
       submit: 'button',
       read: '#member-name',
     }),
-    json('Member API', { path: (p) => `/api/member?${member(p)}`, pick: (data) => data.name }),
-    link('Profile link', { path: (p) => `/member?${member(p)}`, pick: '#profile-link' }),
+    json('Member API', {
+      path: () => '/api/members',
+      pick: (members, p) => {
+        const member = members.find((m) => m.email === p.email);
+        numbers.set(p, member?.id);
+        return member?.name;
+      },
+    }),
+    link('Profile link', { path: (p) => `/members/${numbers.get(p)}`, pick: '#profile-link' }),
     mail('Welcome e-mail', { file: (p) => `mail/${p.email}.eml` }),
     csv('Member list (CSV)', { path: '/members.csv' }),
-    pdf('Badge (PDF)', { path: (p) => `/badge.pdf?${member(p)}` }),
+    pdf('Badge (PDF)', { path: (p) => `/badges/${numbers.get(p)}.pdf` }),
   ],
 };
 ```

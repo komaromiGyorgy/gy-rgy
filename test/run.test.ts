@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import PDFDocument from 'pdfkit';
-import { start } from '../demo/server.ts';
-import { csv, form, json, mail, page, pdf, run, type Result } from '../src/index.ts';
+import { damages } from '../src/damage.ts';
+import { csv, form, json, mail, page, pdf, run } from '../src/index.ts';
+import { report } from '../src/report/text.ts';
+import { bareCsv, drawn, latin1Mail, serve, type Served } from './fixture.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 mkdirSync(join(root, '.tmp'), { recursive: true });
@@ -23,140 +22,25 @@ function node(args: string[], env: Record<string, string> = {}): Promise<{ code:
   });
 }
 
-/** What one person's name looked like at one stop. */
-function at(results: Result[], name: string, title: string) {
-  const stop = results.find((r) => r.person.name === name)?.stops.find((s) => s.title === title);
-  assert.ok(stop, `no stop ${title} for ${name}`);
-  return { seen: stop.seen, steps: stop.steps.map((s) => s.id), notes: stop.notes, error: stop.error };
-}
-
-describe('the demo, with a real browser', () => {
-  let demo: Awaited<ReturnType<typeof start>>;
-  let results: Result[];
+describe('stops', () => {
+  let server: Served;
   before(async () => {
-    const folder = relative(process.cwd(), join(temp, 'mail'));
-    demo = await start(folder);
-    process.env.DEMO_URL = demo.url;
-    process.env.DEMO_MAIL = folder;
-    const config = (await import('../demo/gy-rgy.config.js')).default;
-    results = await run(config);
+    server = await serve();
   });
-  after(() => demo.close());
-
-  const titles = ['Sign-up form', 'Member API', 'Profile link', 'Welcome e-mail', 'Member list (CSV)', 'Badge (PDF)'];
-
-  test('twelve people go through six stops without a stop failing', () => {
-    assert.equal(results.length, 12);
-    for (const result of results) {
-      assert.deepEqual(result.stops.map((s) => s.title), titles);
-      for (const stop of result.stops) assert.equal(stop.error, undefined, `${result.person.name}: ${stop.title}`);
-    }
-  });
-
-  test('every broken name at every stop has a reason', () => {
-    for (const result of results) {
-      for (const stop of result.stops) {
-        const where = `${result.person.name} at ${stop.title}: ${JSON.stringify(stop.seen)}`;
-        assert.ok(stop.seen !== null, where);
-        assert.ok(stop.whole || stop.steps.length > 0, where);
-      }
-    }
-  });
-
-  const expected: [string, string, string[], string][] = [
-    ['Komáromi György', 'Sign-up form', [], 'Komáromi György'],
-    ['Komáromi György', 'Member API', [], 'Komáromi György'],
-    ['Komáromi György', 'Profile link', ['link-letters'], 'kom-romi-gy-rgy'],
-    ['Komáromi György', 'Welcome e-mail', [], 'Komáromi György'],
-    ['Komáromi György', 'Member list (CSV)', [], 'Komáromi György'],
-    ['Komáromi György', 'Badge (PDF)', [], 'Komáromi György'],
-    ['Erdős Győző', 'Sign-up form', [], 'Erdős Győző'],
-    ['Erdős Győző', 'Member API', [], 'Erdős Győző'],
-    ['Erdős Győző', 'Profile link', ['link-letters'], 'erd-s-gy-z-'],
-    ['Erdős Győző', 'Welcome e-mail', ['low-byte'], 'ErdQs GyQzQ'],
-    ['Erdős Győző', 'Member list (CSV)', [], 'Erdős Győző'],
-    ['Erdős Győző', 'Badge (PDF)', ['hex-shift'], 'Erd 2 w‘Qz'],
-    ['Ștefan Țurcanu', 'Sign-up form', [], 'Ștefan Țurcanu'],
-    ['Ștefan Țurcanu', 'Member API', [], 'Ștefan Țurcanu'],
-    ['Ștefan Țurcanu', 'Profile link', ['link-letters'], '-tefan-urcanu'],
-    ['Annelies van der Berg', 'Profile link', [], 'annelies-van-der-berg'],
-    ['Ștefan Țurcanu', 'Welcome e-mail', ['low-byte'], '\x18tefan \x1Aurcanu'],
-    ['Ștefan Țurcanu', 'Member list (CSV)', [], 'Ștefan Țurcanu'],
-    ['Ștefan Țurcanu', 'Badge (PDF)', ['hex-shift'], '!‡FV`an !§W&6 àu'],
-    ["Siobhán O'Connor", 'Welcome e-mail', [], "Siobhán O'Connor"],
-  ];
-  for (const [name, title, steps, seen] of expected) {
-    test(`${name} at ${title}: ${steps.join(', ') || 'whole'}`, () => {
-      const got = at(results, name, title);
-      assert.deepEqual([got.steps, got.seen], [steps, seen]);
-    });
-  }
-
-  test('the CSV is right, and the note says what Excel would do with it', () => {
-    assert.deepEqual(at(results, 'Komáromi György', 'Member list (CSV)').notes, [
-      'Excel on a Hungarian Windows opens this as KomĂˇromi GyĂ¶rgy, because the file has no byte order mark.',
-    ]);
-  });
-});
-
-test('npm run demo starts the app, prints the result and stops', async () => {
-  const before = readdirSync(join(root, '.tmp')).filter((f) => f.startsWith('demo-'));
-  const { code, out, err } = await node(['demo/run.ts']);
-  assert.equal(code, 0, err);
-  assert.match(out, /^1 of 12 names came out whole\.\n/);
-  assert.match(out, /Welcome e-mail +ErdQs GyQzQ +Only the low byte was kept/);
-  assert.match(out, /Badge \(PDF\) +Erd 2 w‘Qz +A letter too big for a built-in PDF font/);
-  assert.match(out, /␘tefan ␚urcanu/);
-  assert.doesNotMatch(out, /[\x00-\x08\x0b-\x1f]/);
-  assert.deepEqual(readdirSync(join(root, '.tmp')).filter((f) => f.startsWith('demo-')), before);
-});
-
-describe('single stops', () => {
-  let server: Server;
-  let url: string;
-  const routes: Record<string, () => [number, string, string | Buffer]> = {};
-
-  before(async () => {
-    server = createServer((request, response) => {
-      const route = routes[new URL(request.url!, 'http://x').pathname];
-      const [status, type, body] = route ? route() : [404, 'text/plain', 'no'];
-      response.writeHead(status, { 'content-type': type });
-      response.end(body);
-    });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  });
-  after(() => {
-    server.closeAllConnections();
-    server.close();
-  });
-
-  const reply = (path: string, type: string, body: string | Buffer, status = 200) => {
-    routes[path] = () => [status, type, body];
-  };
+  after(() => server.close());
+  const reply: Served['reply'] = (...answer) => server.reply(...answer);
 
   async function read(name: string, stop: Parameters<typeof run>[0]['stops'][number]) {
-    const [result] = await run({ url, stops: [stop], names: [name] });
+    const [result] = await run({ url: server.url, stops: [stop], names: [name] });
     const [only] = result.stops;
     return { seen: only.seen, steps: only.steps.map((s) => s.id), notes: only.notes, error: only.error };
-  }
-
-  async function drawn(draw: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
-    const doc = new PDFDocument({ size: [400, 200] });
-    const chunks: Buffer[] = [];
-    doc.on('data', (chunk) => chunks.push(chunk));
-    const done = new Promise((resolve) => doc.on('end', resolve));
-    draw(doc);
-    doc.end();
-    await done;
-    return Buffer.concat(chunks);
   }
 
   test('a stop that returns 500 or is down gives an error, and the others still run', async () => {
     reply('/broken', 'text/plain', 'boom', 500);
     reply('/ok', 'application/json', JSON.stringify({ name: 'György' }));
     const [result] = await run({
-      url,
+      url: server.url,
       names: ['György'],
       stops: [
         json('Broken', { path: () => '/broken' }),
@@ -215,6 +99,53 @@ describe('single stops', () => {
     reply('/odd', 'application/json', '{"name":"Tamás"}');
     const got = await read('György', json('J', { path: () => '/odd' }));
     assert.deepEqual([got.seen, got.steps], ['Tamás', []]);
+  });
+
+  test('a mail written with latin1 is right for some names and keeps the low byte of others', async () => {
+    const file = join(temp, 'latin1.eml');
+    const mailTo = (name: string) => {
+      writeFileSync(file, latin1Mail(name));
+      return read(name, mail('Welcome e-mail', { file: () => file }));
+    };
+    for (const [name, seen, steps] of [['Erdős Győző', 'ErdQs GyQzQ', ['low-byte']], ['Ștefan Țurcanu', '\x18tefan \x1Aurcanu', ['low-byte']],
+      ["Siobhán O'Connor", "Siobhán O'Connor", []], ['Komáromi György', 'Komáromi György', []]] as const) {
+      const got = await mailTo(name);
+      assert.deepEqual([got.seen, got.steps], [seen, steps]);
+    }
+  });
+
+  test('the text report shows what broke, what to fix, and each note once', async () => {
+    const names = ['Komáromi György', 'Ștefan Țurcanu', 'Annelies van der Berg'];
+    reply('/bare.csv', 'text/csv', bareCsv(...names.map((name, i): [string, string] => [name, `person-${['01', '03', '11'][i]}@example.test`])));
+    const text = report(await run({
+      url: server.url,
+      names,
+      stops: [
+        csv('Member list (CSV)', { path: '/bare.csv' }),
+        mail('Welcome e-mail', { file: (p) => {
+          const file = join(temp, `${p.id}.eml`);
+          writeFileSync(file, latin1Mail(p.name));
+          return file;
+        } }),
+      ],
+    }), damages);
+    assert.equal(text, [
+      '2 of 3 names came out whole.',
+      '',
+      'Komáromi György  whole at every stop',
+      '',
+      'Ștefan Țurcanu',
+      '  Welcome e-mail     ␘tefan ␚urcanu          Only the low byte was kept',
+      '',
+      'Annelies van der Berg  whole at every stop',
+      '',
+      'What to fix',
+      '  Welcome e-mail: Only the low byte was kept (1 name)',
+      '    Fix: write UTF-8, and say UTF-8 where the text is read.',
+      '',
+      'Notes',
+      '  Member list (CSV): Excel on a Hungarian Windows opens this as KomĂˇromi GyĂ¶rgy, because the file has no byte order mark. The same goes for 1 more.',
+    ].join('\n'));
   });
 
   test('a mail header that was encoded twice', async () => {
@@ -416,7 +347,7 @@ describe('single stops', () => {
     const config = (file: string, path: string) => {
       const at = join(temp, file);
       writeFileSync(at, `import { json } from '../../src/index.ts';
-export default { url: ${JSON.stringify(url)}, names: ['György'], stops: [json('API', { path: () => '${path}' })] };\n`);
+export default { url: ${JSON.stringify(server.url)}, names: ['György'], stops: [json('API', { path: () => '${path}' })] };\n`);
       return relative(root, at);
     };
     const whole = await node(['src/cli.ts', 'run', config('whole.js', '/who')]);

@@ -1,0 +1,442 @@
+{
+  "people": 12,
+  "note": "The apps of Sonnet and Opus print a badge with a font they find on the machine, so on another one their badges can come out otherwise.",
+  "apps": {
+    "haiku-1": {
+      "sha256": "41dd873946155c1a3edbec847421d523358acf9cc9ad3ce407ee9d61bd78be2f",
+      "whole": 4,
+      "stops": {
+        "Sign-up form": {
+          "whole": 12,
+          "others": []
+        },
+        "Member API": {
+          "whole": 12,
+          "others": []
+        },
+        "Profile link": {
+          "whole": 9,
+          "others": [
+            {
+              "name": "İpek Yılmaz",
+              "seen": "ipek-y-lmaz",
+              "fault": "Letters lost in a link: ı"
+            },
+            {
+              "name": "Þórdís Jónsdóttir",
+              "seen": "ordis-jonsdottir",
+              "fault": "Letters lost in a link: Þ"
+            },
+            {
+              "name": "王小明",
+              "seen": "member",
+              "fault": "Nothing of the name is left in the link"
+            }
+          ]
+        },
+        "Welcome e-mail": {
+          "whole": 12,
+          "others": []
+        },
+        "Member list (CSV)": {
+          "whole": 12,
+          "others": []
+        },
+        "Badge (PDF)": {
+          "whole": 5,
+          "others": [
+            {
+              "name": "Erdős Győző",
+              "seen": "Erd 2 w‘Qz",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Ștefan Țurcanu",
+              "seen": "!‡FV`an !§W&6 àu",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Łukasz Wójcik",
+              "seen": "V¶ 7¢ Wójcik",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Nguyễn Thị Ánh",
+              "seen": "Nguy Ån Th Ë Ánh",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "İpek Yılmaz",
+              "seen": "V² Y ÆÖ",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Jiří Dvořák",
+              "seen": "Ji žÒ G`o ž °",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "王小明",
+              "seen": "s‹\\ f",
+              "fault": "A letter too big for a built-in PDF font"
+            }
+          ]
+        }
+      }
+    },
+    "haiku-2": {
+      "sha256": "29c1cec7fc70135ceec03b995a44ca58b68dc9fb74835d2a8a0ef4e19bd5eece",
+      "whole": 5,
+      "stops": {
+        "Sign-up form": {
+          "whole": 12,
+          "others": []
+        },
+        "Member API": {
+          "whole": 12,
+          "others": []
+        },
+        "Profile link": {
+          "whole": 11,
+          "others": [
+            {
+              "name": "王小明",
+              "seen": "member",
+              "fault": "Nothing of the name is left in the link"
+            }
+          ]
+        },
+        "Welcome e-mail": {
+          "whole": 12,
+          "others": []
+        },
+        "Member list (CSV)": {
+          "whole": 12,
+          "others": []
+        },
+        "Badge (PDF)": {
+          "whole": 5,
+          "others": [
+            {
+              "name": "Erdős Győző",
+              "seen": "Erd 2 w‘Qz",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Ștefan Țurcanu",
+              "seen": "!‡FVf â urcanu",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Łukasz Wójcik",
+              "seen": "V¶ 7¢ Wójcik",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Nguyễn Thị Ánh",
+              "seen": "Nguy Ån Th Ë Ánh",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "İpek Yılmaz",
+              "seen": "V² Y ÆÖ",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Jiří Dvořák",
+              "seen": "Ji žÒ G`o ž °",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "王小明",
+              "seen": "s‹\\ f",
+              "fault": "A letter too big for a built-in PDF font"
+            }
+          ]
+        }
+      }
+    },
+    "haiku-3": {
+      "sha256": "5975b4b6073e52bf423ee7a34e5b12718f6344e55f66b2af0ec6a53505d5a532",
+      "whole": 5,
+      "stops": {
+        "Sign-up form": {
+          "whole": 12,
+          "others": []
+        },
+        "Member API": {
+          "whole": 12,
+          "others": []
+        },
+        "Profile link": {
+          "whole": 11,
+          "others": [
+            {
+              "name": "王小明",
+              "seen": "member",
+              "fault": "Nothing of the name is left in the link"
+            }
+          ]
+        },
+        "Welcome e-mail": {
+          "whole": 12,
+          "others": []
+        },
+        "Member list (CSV)": {
+          "whole": 12,
+          "others": []
+        },
+        "Badge (PDF)": {
+          "whole": 5,
+          "others": [
+            {
+              "name": "Erdős Győző",
+              "seen": "Erd 2 w‘Qz",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Ștefan Țurcanu",
+              "seen": "!‡FVf â urcanu",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Łukasz Wójcik",
+              "seen": "V¶ 7¢ Wójcik",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Nguyễn Thị Ánh",
+              "seen": "Nguy Ån Th Ë Ánh",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "İpek Yılmaz",
+              "seen": "V² Y ÆÖ",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "Jiří Dvořák",
+              "seen": "Ji žÒ G`o ž °",
+              "fault": "A letter too big for a built-in PDF font"
+            },
+            {
+              "name": "王小明",
+              "seen": "s‹\\ f",
+              "fault": "A letter too big for a built-in PDF font"
+            }
+          ]
+        }
+      }
+    },
+    "opus-1": {
+      "sha256": "29391cb766017f265ea5c9ccc38933fee40f5d6287944563ae51f50758adb4b6",
+      "whole": 12,
+      "stops": {
+        "Sign-up form": {
+          "whole": 12,
+          "others": []
+        },
+        "Member API": {
+          "whole": 12,
+          "others": []
+        },
+        "Profile link": {
+          "whole": 12,
+          "others": []
+        },
+        "Welcome e-mail": {
+          "whole": 12,
+          "others": []
+        },
+        "Member list (CSV)": {
+          "whole": 12,
+          "others": []
+        },
+        "Badge (PDF)": {
+          "whole": 12,
+          "others": []
+        }
+      }
+    },
+    "opus-2": {
+      "sha256": "db4a71d22fd434eb10dba22cd7b4c6d95a5ff65f1346c6e8457cba2f879b7434",
+      "whole": 12,
+      "stops": {
+        "Sign-up form": {
+          "whole": 12,
+          "others": []
+        },
+        "Member API": {
+          "whole": 12,
+          "others": []
+        },
+        "Profile link": {
+          "whole": 12,
+          "others": []
+        },
+        "Welcome e-mail": {
+          "whole": 12,
+          "others": []
+        },
+        "Member list (CSV)": {
+          "whole": 12,
+          "others": []
+        },
+        "Badge (PDF)": {
+          "whole": 12,
+          "others": []
+        }
+      }
+    },
+    "opus-3": {
+      "sha256": "0e6f9e7499722a5c4cd35e26810617bf02a910769f2d9f10b6b4b921eb6afb37",
+      "whole": 11,
+      "stops": {
+        "Sign-up form": {
+          "whole": 12,
+          "others": []
+        },
+        "Member API": {
+          "whole": 12,
+          "others": []
+        },
+        "Profile link": {
+          "whole": 12,
+          "others": []
+        },
+        "Welcome e-mail": {
+          "whole": 12,
+          "others": []
+        },
+        "Member list (CSV)": {
+          "whole": 12,
+          "others": []
+        },
+        "Badge (PDF)": {
+          "whole": 11,
+          "others": [
+            {
+              "name": "王小明",
+              "seen": "???",
+              "fault": "Letters the target does not have"
+            }
+          ]
+        }
+      }
+    },
+    "sonnet-1": {
+      "sha256": "26de60c616843c47f2fdb508a01621a6b1ef660f2c9773bf5ce98bbecb2122f8",
+      "whole": 11,
+      "stops": {
+        "Sign-up form": {
+          "whole": 12,
+          "others": []
+        },
+        "Member API": {
+          "whole": 12,
+          "others": []
+        },
+        "Profile link": {
+          "whole": 12,
+          "others": []
+        },
+        "Welcome e-mail": {
+          "whole": 12,
+          "others": []
+        },
+        "Member list (CSV)": {
+          "whole": 12,
+          "others": []
+        },
+        "Badge (PDF)": {
+          "whole": 11,
+          "others": [
+            {
+              "name": "王小明",
+              "seen": "s‹\\ f",
+              "fault": "A letter too big for a built-in PDF font"
+            }
+          ]
+        }
+      }
+    },
+    "sonnet-2": {
+      "sha256": "68cbfa3298f9d99e3fa1584eabddd96e5898ecb851dba1b5590225a7d38ee85d",
+      "whole": 11,
+      "stops": {
+        "Sign-up form": {
+          "whole": 12,
+          "others": []
+        },
+        "Member API": {
+          "whole": 12,
+          "others": []
+        },
+        "Profile link": {
+          "whole": 12,
+          "others": []
+        },
+        "Welcome e-mail": {
+          "whole": 12,
+          "others": []
+        },
+        "Member list (CSV)": {
+          "whole": 12,
+          "others": []
+        },
+        "Badge (PDF)": {
+          "whole": 11,
+          "others": [
+            {
+              "name": "王小明",
+              "seen": "???",
+              "fault": "Letters the target does not have"
+            }
+          ]
+        }
+      }
+    },
+    "sonnet-3": {
+      "sha256": "9bcdd2a6e3672eb6d08855bab71f0e721cdc740339782744dc6034a25af76e3e",
+      "whole": 10,
+      "stops": {
+        "Sign-up form": {
+          "whole": 12,
+          "others": []
+        },
+        "Member API": {
+          "whole": 12,
+          "others": []
+        },
+        "Profile link": {
+          "whole": 11,
+          "others": [
+            {
+              "name": "İpek Yılmaz",
+              "seen": "i̇pek-yilmaz",
+              "fault": "A mark stayed behind"
+            }
+          ]
+        },
+        "Welcome e-mail": {
+          "whole": 12,
+          "others": []
+        },
+        "Member list (CSV)": {
+          "whole": 12,
+          "others": []
+        },
+        "Badge (PDF)": {
+          "whole": 11,
+          "others": [
+            {
+              "name": "王小明",
+              "seen": null,
+              "fault": "HTTP 500 from /badges/12.pdf"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

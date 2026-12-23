@@ -1,7 +1,5 @@
 // A link made from a name may be written plainly. It may not lose a letter.
 import assert from 'node:assert/strict';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import { explain } from '../src/explain.ts';
 import { link, page, run } from '../src/index.ts';
@@ -11,6 +9,7 @@ import { report, why } from '../src/report/text.ts';
 import { damages } from '../src/damage.ts';
 import { person } from '../src/people.ts';
 import { judge } from '../src/run.ts';
+import { serve, type Served } from './fixture.ts';
 
 const careful: [string, string][] = [
   ['Komáromi György', 'komaromi-gyorgy'],
@@ -152,21 +151,14 @@ test('a word that is no link is not called one', () => {
 });
 
 describe('the link stop', () => {
-  let server: Server;
-  let url: string;
-  let body = '';
+  let server: Served;
   before(async () => {
-    server = createServer((_, response) => response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(body));
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    server = await serve();
   });
-  after(() => {
-    server.closeAllConnections();
-    server.close();
-  });
+  after(() => server.close());
   const read = async (name: string, content: string, stop = link('Profile link', { path: () => '/', pick: '#to' })) => {
-    body = content;
-    return (await run({ url, stops: [stop], names: [name] }))[0].stops[0];
+    server.reply('/', 'text/html; charset=utf-8', content);
+    return (await run({ url: server.url, stops: [stop], names: [name] }))[0].stops[0];
   };
 
   test('it reads the element, and a careful link is whole where a page would not be', async () => {

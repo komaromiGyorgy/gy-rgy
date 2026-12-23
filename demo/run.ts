@@ -1,21 +1,14 @@
-// Starts the demo app on a free port, runs gy-rgy against it, and stops it.
-import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { start } from './server.ts';
+// npm run demo: runs gy-rgy on an app that a language model wrote. -- --app opus-1 takes another one.
+import { runOn } from './app.ts';
 
-process.chdir(fileURLToPath(new URL('..', import.meta.url)));
-mkdirSync('.tmp', { recursive: true });
-const mailFolder = mkdtempSync(join('.tmp', 'demo-'));
-const demo = await start(mailFolder);
+const args = process.argv.slice(2);
+const at = args.indexOf('--app');
+const [, app = ''] = at < 0 ? ['', 'haiku-1'] : args.splice(at, 2);
 try {
-  const args = ['src/cli.ts', 'run', 'demo/gy-rgy.config.js', ...process.argv.slice(2)];
-  const env = { ...process.env, DEMO_URL: demo.url, DEMO_MAIL: mailFolder };
-  const code = await new Promise((resolve) => spawn(process.execPath, args, { env, stdio: 'inherit' }).on('close', resolve));
+  const { code } = await runOn(app, args);
   // Finding broken names is what the demo is for, so only a failed run is a failure.
   process.exitCode = code === 0 || code === 1 ? 0 : 2;
-} finally {
-  await demo.close();
-  rmSync(mailFolder, { recursive: true, force: true });
+} catch (error) {
+  console.error((error as Error).message);
+  process.exitCode = 2;
 }

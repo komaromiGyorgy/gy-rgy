@@ -337,7 +337,7 @@ export const damages: Damage[] = [
     slugsWith('all'), fitsAs('slug')),
   damage('link-letters', 'Letters lost in a link',
     'The code that makes the link keeps a to z and throws the rest away. Taking the marks off first saves á and ö, but not ł, ø, đ, ß, þ, ð, æ, œ and ı: those are letters of their own, with no mark to take off.',
-    "Write ł as l, ß as ss and þ as th first, then take the marks off with normalize('NFD') and /\\p{M}/gu, and only then replace the rest.",
+    "Write ł as l, ß as ss, þ as th and ı as i first, then take the marks off with normalize('NFD') and /\\p{M}/gu, and only then replace the rest.",
     slugsWith('some'), fitsAs('link-letters')),
   damage('link-empty', 'Nothing of the name is left in the link',
     'The code that makes the link keeps a to z and throws the rest away. Of a name in another alphabet nothing is left, or only a stand-in such as member. A spelling in Latin letters, such as wang-xiao-ming, is fine, but gy-rgy cannot tell it from a stand-in.',
