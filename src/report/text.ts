@@ -9,17 +9,24 @@ const code = (char: string) => char.codePointAt(0)!;
 const codes = (text: string) => Array.from(text, (c) => 'U+' + hex(code(c), 4)).join(' ');
 const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
-/** Control characters as their picture, so that they can be read and cannot do anything. */
+// Characters that take no place or look like a plain space, and those that turn the text round.
+const unseen = /[\x80-\xa0\xad\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
+/** Control characters as their picture, so that they can be read and cannot do anything, and other unseen ones as their number. */
 export function visible(text: string): string {
   return text
     .replace(/[\x00-\x1f]/g, (c) => String.fromCharCode(0x2400 + code(c)))
     .replace(/\x7f/g, '\u2421')
-    .replace(/[\x80-\x9f]/g, (c) => `<${hex(code(c))}>`);
+    .replace(unseen, (c) => `<${hex(code(c))}>`);
 }
 
 /** The other way: a picture of a control character, copied from a report, is that character. */
 export function typed(text: string): string {
-  return text.replace(/[\u2400-\u241f]/g, (c) => String.fromCharCode(code(c) - 0x2400)).replace(/\u2421/g, '\x7f');
+  return text.replace(/[\u2400-\u241f]/g, (c) => String.fromCharCode(code(c) - 0x2400)).replace(/\u2421/g, '\x7f')
+    .replace(/<([0-9A-F]{2}|[0-9A-F]{4})>/g, (all, number) => {
+      const char = String.fromCharCode(parseInt(number, 16));
+      return visible(char) === all ? char : all;
+    });
 }
 
 const invisible = (char: string) => /[\p{Cc}\p{Cf}\p{Z}]/u.test(char);

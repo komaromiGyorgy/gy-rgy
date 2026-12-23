@@ -10,6 +10,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { byId, damages } from '../src/damage.ts';
 import { people, person, type Person } from '../src/people.ts';
 import { html } from '../src/report/html.ts';
+import { columnWidth, width } from '../src/report/row.ts';
 import { judge, type Result } from '../src/run.ts';
 
 const bad = (name: string, id: string) => byId(id).apply(name)[0] ?? name;
@@ -102,6 +103,28 @@ describe('in a browser', () => {
       rows.map((row) => Array.from(row.querySelectorAll('td.l'), (cell) => Math.round(cell.getBoundingClientRect().left)).join()));
     assert.ok(lefts.length > 2);
     assert.equal(new Set(lefts).size, 1);
+  });
+
+  test('PDF text pushed out of step is one string, because its letters stand for no letter of the name', async () => {
+    const badge = (name: string) => tab.locator('section').filter({ has: tab.getByRole('heading', { name }) })
+      .locator('tr').filter({ hasText: 'Badge (PDF)' });
+    assert.equal(await badge('Erdős Győző').locator('td.one').count(), 1);
+    assert.equal(await badge('Erdős Győző').locator('td.x').count(), 0);
+  });
+
+  test('opening the explanation leaves the letters and the link where they are', async () => {
+    const row = tab.locator('tr').filter({ hasText: 'Member API' }).first();
+    const places = () => row.evaluate((el) => ['td.l', 'th', 'summary'].map((s) =>
+      Math.round(el.querySelector(s)!.getBoundingClientRect().top - el.getBoundingClientRect().top)));
+    const closed = await places();
+    await row.locator('summary').click();
+    assert.equal(await row.locator('details[open]').count(), 1);
+    assert.deepEqual(await places(), closed);
+    await row.locator('summary').click();
+  });
+
+  test('a column is as wide as the number shown for an unseen letter', () => {
+    assert.ok(columnWidth({ right: 'í', seen: 'Ã\xad' }) > width('Ã<AD>'));
   });
 
   test('whole rows are lighter than broken ones', async () => {

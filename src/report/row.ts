@@ -15,6 +15,8 @@ export function lineUp(right: string, seen: string, steps: string[]): Cell[] | n
   if (steps.some((id) => ['slug', 'url-codes', 'mail-word', 'order'].includes(id))) return null;
   const cells = align(right, seen);
   const same = cells.filter((cell) => cell.right === cell.seen).length;
+  // PDF text that is out of step holds other letters, not these letters broken, until the font ends the run.
+  if (steps.includes('hex-shift') && same < cells.length * 0.7) return null;
   if (same < cells.length * 0.3 && letters(seen).length !== cells.length) return null;
   return cells;
 }
@@ -61,7 +63,7 @@ export function width(text: string): number {
 
 /** How wide the column under one letter has to be. */
 export const columnWidth = (cell: Cell) =>
-  broken(cell) ? Math.max(width(drawn(cell)), width(cell.right) * 0.62, 0.55) + 0.26 : width(cell.right) + 0.04;
+  broken(cell) ? Math.max(width(visible(drawn(cell))), width(cell.right) * 0.62, 0.55) + 0.26 : width(cell.right) + 0.04;
 
 /** The fault in plain words, with the cause and the fix folded away. */
 export function explanation(right: string, seen: string, ids: string[]): string {
@@ -89,7 +91,8 @@ body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.45 system-ui
   border: solid var(--pen); border-width: max(2px, .055em) 0 0 max(2px, .055em); transform: rotate(45deg); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fault { margin: 0; }
-summary { cursor: pointer; color: var(--pen); width: fit-content; }
+summary { cursor: pointer; width: fit-content; text-decoration: underline; text-underline-offset: .22em; }
+summary:hover { color: var(--pen); }
 :focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 details p { margin: .35rem 0; }
 details h3 { font-size: inherit; margin: .6rem 0 0; }

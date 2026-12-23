@@ -18,7 +18,7 @@ h2 { font-size: 1.25rem; margin: 0; overflow-wrap: anywhere; }
 table { display: grid; grid-template-columns: 10rem repeat(var(--n), minmax(0, max-content)) minmax(0, 1fr) 20rem;
   --size: min(40px, calc((min(100vw, 78rem) - 34rem) / var(--u))); }
 tbody { display: contents; }
-tr { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: end; padding: .45rem 0 .55rem; border-top: 1px solid var(--rule); }
+tr { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; grid-template-rows: auto 1fr; align-items: end; padding: .45rem 0 .55rem; border-top: 1px solid var(--rule); }
 th, td { padding: 0; display: block; min-width: 0; }
 th { grid-column: 1; font-size: .875rem; font-weight: 400; text-align: left; align-self: end; padding: 0 .75rem .2rem 0; overflow-wrap: anywhere; }
 td.l, td.one { font-size: var(--size); }
@@ -26,7 +26,8 @@ tr.whole td.l, tr.whole td.one.text { color: var(--faint); }
 td.one { grid-column: 2 / -2; contain: inline-size; line-height: 1.25; overflow-wrap: anywhere; white-space: pre-wrap; }
 td.one.text { font-size: min(24px, calc(var(--size) * .72)); }
 td.one.none { font-size: .875rem; color: var(--faint); align-self: end; padding-bottom: .2rem; }
-td.say { grid-column: -2 / -1; font-size: .875rem; padding-left: 1.5rem; align-self: end; overflow-wrap: anywhere; }
+/* it starts at the top and may grow past the letters, so opening it moves nothing */
+td.say { grid-column: -2 / -1; grid-row: 1 / 3; font-size: .875rem; padding-left: 1.5rem; align-self: start; overflow-wrap: anywhere; }
 .note { margin: 0; color: var(--faint); }
 tr.ruler { visibility: hidden; height: 0; overflow: hidden; padding: 0; border: 0; }
 @media (max-width: 48rem) {
@@ -34,7 +35,8 @@ tr.ruler { visibility: hidden; height: 0; overflow: hidden; padding: 0; border: 
   table { grid-template-columns: repeat(var(--n), minmax(0, max-content)) minmax(0, 1fr); --size: min(22px, calc((100vw - 2.75rem) / var(--u))); }
   th { grid-column: 1 / -1; font-weight: 600; padding: 0 0 .15rem; }
   td.one { grid-column: 1 / -1; }
-  td.say { grid-column: 1 / -1; padding: .45rem 0 0; }
+  tr { grid-template-rows: none; }
+  td.say { grid-column: 1 / -1; grid-row: auto; padding: .45rem 0 0; }
 }
 `;
 

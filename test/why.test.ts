@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { typed, visible } from '../src/report/text.ts';
 
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 
@@ -71,6 +72,12 @@ test('control characters are shown, never sent to the terminal', async () => {
 test('a control picture copied from a report is read as the character it stands for', async () => {
   const { out } = await gyrgy('why', 'Ștefan', '\u2418tefan');
   assert.match(out, /^Only the low byte was kept\./);
+});
+
+test('characters that cannot be seen are shown by their number, and read back', () => {
+  assert.equal(visible('MarÃ\xada\u202e\u200b'), 'MarÃ<AD>a<202E><200B>');
+  assert.equal(typed('MarÃ<AD>a<202E><200B>'), 'MarÃ\xada\u202e\u200b');
+  assert.equal(typed('<b> <41>'), '<b> <41>');
 });
 
 test('wrong usage exits 2', async () => {
