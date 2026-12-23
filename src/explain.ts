@@ -1,0 +1,168 @@
+// Works backwards from what came out to the shortest chain of damages that gives it.
+import { damages, letters, type Damage } from './damage.ts';
+
+export interface Explanation {
+  steps: Damage[];
+  seen: string;
+}
+
+interface Form {
+  text: string;
+  steps: Damage[];
+}
+
+/** The texts one more damage can make, in catalogue order. Stops early at `wanted`. */
+function further(from: Form[], known: Set<string>, limit: number, wanted?: string): Form[] {
+  const next: Form[] = [];
+  for (const form of from) {
+    // Text drawn into a PDF goes no further.
+    if (form.steps.at(-1)?.id === 'hex-shift') continue;
+    for (const damage of damages) {
+      for (const text of damage.apply(form.text)) {
+        if (known.has(text) || text.length > limit) continue;
+        known.add(text);
+        next.push({ text, steps: [...form.steps, damage] });
+        if (text === wanted) return next;
+      }
+    }
+  }
+  return next;
+}
+
+/** All the texts that one damage, then two, can make from `right`. Shorter chains come first. */
+function forms(right: string, wanted?: string): Form[][] {
+  const known = new Set([right]);
+  const limit = right.length * 30;
+  const one = further([{ text: right, steps: [] }], known, limit, wanted);
+  if (one.at(-1)?.text === wanted && wanted !== undefined) return [one];
+  return [one, further(one, known, limit, wanted)];
+}
+
+const utf8 = new TextEncoder();
+const sameWords = (text: string): string => text.split(/[\s,]+/).filter(Boolean).sort().join(' ');
+const sameCase = (text: string): string => text.toUpperCase().toLowerCase().normalize('NFC');
+
+/**
+ * Cheap tests that rule a damage out as the last step, so that a third step costs little.
+ * Each may say yes when the answer is no, never the other way round.
+ */
+function couldGive(seen: string): Record<string, (input: string) => boolean> {
+  const has = (pattern: RegExp) => {
+    const found = pattern.test(seen);
+    return () => found;
+  };
+  const oneBytePerLetter = (input: string) => input.length === seen.length;
+  const byteLength = (input: string) => utf8.encode(input).length === seen.length;
+  const marked = /\p{M}/u.test(seen.normalize('NFD'));
+  const words = sameWords(seen);
+  const folded = sameCase(seen);
+  const head = seen.replace(/\uFFFD$/, '');
+  const chars = Array.from(seen);
+  const leftAfterDropping = (input: string) => {
+    let found = 0;
+    for (const char of input) if (char === chars[found]) found++;
+    return seen.length < input.length && found === chars.length;
+  };
+  return {
+    'utf8-as-1252': byteLength,
+    'utf8-as-1250': byteLength,
+    '1250-as-1252': oneBytePerLetter,
+    'not-utf8': has(/\uFFFD/),
+    'question-marks': has(/\?/),
+    'low-byte': oneBytePerLetter,
+    // Trying every place where the font may split a text is slow, so it is never the third step.
+    'hex-shift': () => false,
+    'no-accents': () => !marked,
+    'letters-dropped': leftAfterDropping,
+    slug: has(/^[a-z0-9-]*$/),
+    'html-entities': has(/&/),
+    'url-codes': has(/[%+]/),
+    'json-escapes': has(/\\u/),
+    'mail-word': has(/=\?/),
+    'quoted-printable': has(/=/),
+    decomposed: () => seen !== seen.normalize('NFC'),
+    cedilla: has(/[ŞşŢţ]/),
+    cut: (input) => input.startsWith(head),
+    capitals: (input) => sameCase(input) === folded,
+    order: (input) => sameWords(input) === words,
+  };
+}
+
+/** The shortest chain of at most three damages that turns `right` into exactly `seen`. */
+export function explain(right: string, seen: string): Explanation | null {
+  const name = right.normalize('NFC');
+  if (seen === name) return { steps: [], seen };
+  const levels = forms(name, seen);
+  for (const level of levels) {
+    const hit = level.find((form) => form.text === seen);
+    if (hit) return { steps: hit.steps, seen };
+  }
+  const could = couldGive(seen);
+  // Nothing at all is left only when the one step that does it says so.
+  if (seen === '') return null;
+  for (const form of levels[1]) {
+    if (form.steps.at(-1)?.id === 'hex-shift') continue;
+    for (const damage of damages) {
+      if (could[damage.id] && !could[damage.id](form.text)) continue;
+      if (damage.apply(form.text).includes(seen)) return { steps: [...form.steps, damage], seen };
+    }
+  }
+  return null;
+}
+
+/** The text after each step, starting with the right name, or null if the steps do not give `seen`. */
+export function trace(right: string, steps: Damage[], seen: string): string[] | null {
+  const walk = (text: string, i: number): string[] | null => {
+    if (i === steps.length) return text === seen ? [text] : null;
+    for (const next of steps[i].apply(text)) {
+      const rest = walk(next, i + 1);
+      if (rest) return [text, ...rest];
+    }
+    return null;
+  };
+  return walk(right.normalize('NFC'), 0);
+}
+
+const joins = /[\p{L}\p{N}\p{M}]/u;
+
+/** Where `form` stands in `text` on its own, not inside a longer word. */
+function places(text: string, form: string): number[] {
+  const found: number[] = [];
+  for (let at = text.indexOf(form); at !== -1; at = text.indexOf(form, at + 1)) {
+    const before = Array.from(text.slice(Math.max(0, at - 2), at)).at(-1) ?? '';
+    const after = Array.from(text.slice(at + form.length, at + form.length + 2))[0] ?? '';
+    if (!joins.test(before) && !joins.test(after)) found.push(at);
+  }
+  return found;
+}
+
+/** Forms that are too likely to turn up by chance, or to be a shorter way of writing the name. */
+function tooWeak(name: string, form: Form): boolean {
+  const text = form.text;
+  if (text.length < 2 || !text.trim()) return true;
+  if (!joins.test(text) && !/^[?\uFFFD ]+$/.test(text)) return true;
+  if (!form.steps.some((step) => step.id === 'cut')) return false;
+  if (` ${name} `.includes(` ${text} `)) return true;
+  const length = letters(name).length;
+  return letters(text).length < Math.min(length - 1, Math.max(4, Math.ceil(length / 2)));
+}
+
+/**
+ * Looks in a longer text for the name, or for anything at most two damages can make of it.
+ * A damaged copy is reported even when a whole one is there too.
+ */
+export function findName(text: string, right: string): Explanation | null {
+  const name = right.normalize('NFC');
+  const whole = places(text, name);
+  let best: Explanation | null = null;
+  for (const level of forms(name)) {
+    for (const form of level) {
+      if (best && form.text.length <= best.seen.length) continue;
+      if (tooWeak(name, form)) continue;
+      const free = places(text, form.text).some((at) =>
+        !whole.some((w) => at < w + name.length && w < at + form.text.length));
+      if (free) best = { steps: form.steps, seen: form.text };
+    }
+  }
+  return best ?? (whole.length ? { steps: [], seen: name } : null);
+}

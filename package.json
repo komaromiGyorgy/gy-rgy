@@ -1,0 +1,49 @@
+{
+  "name": "gy-rgy",
+  "version": "0.1.0",
+  "description": "Follows real names through your software and shows the step where each one broke, and why.",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:komaromiGyorgy/gy-rgy",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "gy-rgy": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test --test-concurrency=2 \"test/*.test.ts\"",
+    "demo": "node demo/run.ts",
+    "site": "node site/build.ts"
+  },
+  "dependencies": {
+    "postal-mime": "^4.3.0",
+    "unpdf": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pdfkit": "^0.17.7",
+    "esbuild": "^0.28.2",
+    "pdfkit": "^0.21.0",
+    "playwright-core": "1.65.1",
+    "typescript": "^7.1.2"
+  },
+  "peerDependencies": {
+    "playwright-core": ">=1.50"
+  },
+  "peerDependenciesMeta": {
+    "playwright-core": {
+      "optional": true
+    }
+  }
+}
