@@ -41,8 +41,8 @@ export function form(title: string, options: FormOptions): Stop {
           if (response.status() < 400 || !(writes(response) || response.request().isNavigationRequest())) return;
           failed.push(`HTTP ${response.status()} from ${new URL(response.url()).pathname}`);
         });
-        await run.get(options.path);
-        await tab.goto(new URL(options.path, run.url).href);
+        const opened = await tab.goto(new URL(options.path, run.url).href);
+        if (opened && !opened.ok()) throw new Error(`HTTP ${opened.status()} from ${new URL(opened.url()).pathname}`);
         for (const [selector, value] of Object.entries(options.fill)) await tab.fill(selector, value(person));
         // The form either loads a new page or is sent by a script.
         const sent = Promise.any([

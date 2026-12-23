@@ -40,6 +40,7 @@ async function runCommand(args: string[]): Promise<number> {
   if (positionals.length > 1) throw new Usage('run takes one config file');
   const config = await load(positionals[0] ?? 'gy-rgy.config.js');
   const names = values.names?.split(',').map((name) => name.trim()).filter(Boolean);
+  if (names && !names.length) throw new Usage('--names needs at least one name');
   const results = await run(names ? { ...config, names } : config);
   if (values.html) writeFileSync(values.html, html(results));
   console.log(values.json ? JSON.stringify(results, null, 2) : report(results, damages));
@@ -67,8 +68,9 @@ try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
   const known = error instanceof Usage || (error as NodeJS.ErrnoException).code?.startsWith('ERR_PARSE_ARGS');
-  if (!known) throw error;
   const message = (error as Error).message;
-  console.error(message ? `${message}\n\n${usage}` : usage);
+  if (!known) console.error(message);
+  else console.error(message ? `${message}\n\n${usage}` : usage);
+  // 1 means a broken name, so nothing else may exit with it.
   process.exitCode = 2;
 }

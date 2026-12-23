@@ -29,13 +29,17 @@ function further(from: Form[], known: Set<string>, limit: number, wanted?: strin
   return next;
 }
 
+// The number of texts grows with the square of the length, so very long input gets shorter chains.
+const longForThree = 60;
+const longForTwo = 200;
+
 /** All the texts that one damage, then two, can make from `right`. Shorter chains come first. */
 function forms(right: string, wanted?: string): Form[][] {
   const known = new Set([right]);
   const limit = right.length * 30;
   const one = further([{ text: right, steps: [] }], known, limit, wanted);
   if (one.at(-1)?.text === wanted && wanted !== undefined) return [one];
-  return [one, further(one, known, limit, wanted)];
+  return right.length > longForTwo ? [one] : [one, further(one, known, limit, wanted)];
 }
 
 const utf8 = new TextEncoder();
@@ -88,7 +92,10 @@ function couldGive(seen: string): Record<string, (input: string) => boolean> {
   };
 }
 
-/** The shortest chain of at most three damages that turns `right` into exactly `seen`. */
+/**
+ * The shortest chain of at most three damages that turns `right` into exactly `seen`.
+ * Names longer than 60 characters get two steps, longer than 200 get one.
+ */
 export function explain(right: string, seen: string): Explanation | null {
   const name = right.normalize('NFC');
   if (seen === name) return { steps: [], seen };
@@ -99,7 +106,7 @@ export function explain(right: string, seen: string): Explanation | null {
   }
   const could = couldGive(seen);
   // Nothing at all is left only when the one step that does it says so.
-  if (seen === '') return null;
+  if (seen === '' || name.length > longForThree) return null;
   for (const form of levels[1]) {
     if (form.steps.at(-1)?.id === 'hex-shift') continue;
     for (const damage of damages) {

@@ -176,6 +176,11 @@ describe('single stops', () => {
     assert.match(got.error!, /HTTP 500 from \/boom/);
   });
 
+  test('a form page that is not there is an error with the status', async () => {
+    const got = await read('György', form('Form', { path: '/gone', fill: { '#n': (p) => p.name }, submit: 'button' }));
+    assert.match(got.error!, /^HTTP 404 from \/gone$/);
+  });
+
   test('a form sent by script is read once the answer is on the page', async () => {
     reply('/script', 'text/html; charset=utf-8', `<input id="n"><button>Go</button><p id="out"></p><script>
       document.querySelector('button').onclick = async () => {
@@ -278,7 +283,10 @@ export default { url: ${JSON.stringify(url)}, names: ['György'], stops: [json('
     assert.match(down.out, /could not be read: HTTP 404 from \/missing/);
     const named = await node(['src/cli.ts', 'run', config('named.js', '/who'), '--names', 'Anna, György']);
     assert.match(named.out, /^1 of 2 names came out whole\./);
-    for (const args of [['run', 'nowhere.js'], ['run', '--bogus'], ['run', config('a.js', '/who'), 'extra']]) {
+    const nowhere = await node(['src/cli.ts', 'run', config('b.js', '/who'), '--html', join(temp, 'no', 'such.html')]);
+    assert.equal(nowhere.code, 2);
+    assert.match(nowhere.err, /ENOENT/);
+    for (const args of [['run', 'nowhere.js'], ['run', '--bogus'], ['run', config('c.js', '/who'), '--names', ' , '], ['run', config('a.js', '/who'), 'extra']]) {
       assert.equal((await node(['src/cli.ts', ...args])).code, 2, args.join(' '));
     }
   });

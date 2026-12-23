@@ -62,6 +62,12 @@ test('a damage that changes nothing gives no variants', () => {
   assert.deepEqual(byId('order').apply('王小明'), []);
 });
 
+test('reading bytes correctly is not called damage', () => {
+  // GyÃ¶rgy stored one byte per letter and read as UTF-8 is György again: a repair, with no \uFFFD in it
+  assert.deepEqual(byId('not-utf8').apply('GyÃ¶rgy'), []);
+  assert.equal(explain('GyÃ¶rgy', 'György'), null);
+});
+
 test('cutting by bytes can leave half a letter', () => {
   // ö is two bytes, so a cut after byte 3 of György ends in the middle of it
   assert.ok(byId('cut').apply('György').includes('Gy\uFFFD'));

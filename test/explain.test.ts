@@ -77,6 +77,14 @@ test('explaining stays under 50 ms per name, also when nothing fits', () => {
   }
 });
 
+test('a very long name is still answered in seconds, with shorter chains', () => {
+  const long = 'Ő'.repeat(300);
+  const start = performance.now();
+  assert.equal(explain(long, 'Tamás'), null);
+  assert.deepEqual(ids(explain(long, '?'.repeat(300))), ['question-marks']);
+  assert.ok(performance.now() - start < 10_000);
+});
+
 test('findName reports the damaged copy when the name is there twice', () => {
   const found = findName('Dear Komáromi György, your badge: KomÃ¡romi GyÃ¶rgy.', 'Komáromi György');
   assert.deepEqual(ids(found), ['utf8-as-1252']);

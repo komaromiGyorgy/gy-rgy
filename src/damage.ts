@@ -181,7 +181,9 @@ export const damages: Damage[] = [
     'Write UTF-8, or tell the reader which code page the bytes are really in.',
     (text) => [western, central].map((page) => {
       const bytes = encode(text, page);
-      return bytes && readUtf8.decode(Uint8Array.from(bytes));
+      const read = bytes && readUtf8.decode(Uint8Array.from(bytes));
+      // Bytes that happen to be good UTF-8 come out right: that is a repair, not damage.
+      return read?.includes('\uFFFD') ? read : null;
     })),
   damage('question-marks', 'Letters the target does not have',
     'The text went into a character set without these letters, and ? was written instead. A database column, a connection or an export that is not Unicode does this.',
