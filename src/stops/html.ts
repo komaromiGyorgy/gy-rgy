@@ -46,12 +46,19 @@ function matcher(selector: string): (tag: string, source: string) => boolean {
 const tidy = (text: string) =>
   text.split('\n').map((line) => line.replace(/[ \t\r\f]+/g, ' ').replace(/^ | $/g, '')).filter(Boolean).join('\n');
 
-/** The text of the first element that matches, or of the whole page. Null when nothing matches. */
-export function htmlText(html: string, selector?: string): string | null {
+export interface Element {
+  text: string;
+  /** Where it leads, when it is a link. */
+  href?: string;
+}
+
+/** The first element that matches, or the whole page. Null when nothing matches. */
+export function htmlElement(html: string, selector?: string): Element | null {
   const matches = selector === undefined ? null : matcher(selector);
   let text = '';
   let depth = matches ? 0 : 1;
   let inside = '';
+  let href: string | undefined;
   for (const [, skipped, closing, name, source, words] of html.matchAll(token)) {
     if (words !== undefined) {
       if (depth) text += decodeEntities(words.replace(/[\r\n]+/g, ' '));
@@ -62,16 +69,20 @@ export function htmlText(html: string, selector?: string): string | null {
     if (depth && block.has(tag)) text += '\n';
     if (!matches) continue;
     if (!depth && !closing && matches(tag, source)) {
-      if (empty.has(tag)) return attributes(source).get('value') ?? '';
+      const found = attributes(source);
+      if (empty.has(tag)) return { text: found.get('value') ?? '' };
+      href = found.get('href');
       inside = tag;
       depth = 1;
     } else if (depth && tag === inside) {
       depth += closing ? -1 : 1;
-      if (!depth) return tidy(text);
+      if (!depth) return { text: tidy(text), href };
     }
   }
-  return depth ? tidy(text) : null;
+  return depth ? { text: tidy(text), href } : null;
 }
+
+export const htmlText = (html: string, selector?: string): string | null => htmlElement(html, selector)?.text ?? null;
 
 /** The name itself when the text differs from it only in white space that a browser draws as one space. */
 export function asDrawn(text: string, name: string): string {

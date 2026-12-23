@@ -104,7 +104,7 @@ test('findName does not call part of a name a cut', () => {
 });
 
 test('findName finds a damaged name inside a link or a sentence', () => {
-  assert.deepEqual(ids(findName('See /members/kom-romi-gy-rgy for details', 'Komáromi György')), ['slug']);
+  assert.deepEqual(ids(findName('See /members/kom-romi-gy-rgy for details', 'Komáromi György')), ['link-letters']);
   assert.deepEqual(ids(findName('Dear ErdQs GyQzQ,\nyour badge', 'Erdős Győző')), ['low-byte']);
   assert.equal(findName('Komáromi Györ | 2', 'Komáromi György')?.seen, 'Komáromi Györ');
 });
@@ -115,7 +115,7 @@ test('findName does not take a common word for the name when the name is there',
   assert.deepEqual(findName('Martina, invited by Martin', 'Martina'), whole('Martina'));
   // without a whole copy, or with a form no other word has, it is still damage
   assert.deepEqual(ids(findName('Dear ROSE,', 'Rose')), ['capitals']);
-  assert.deepEqual(ids(findName('György, see /m/gy-rgy', 'György')), ['slug']);
+  assert.deepEqual(ids(findName('György, see /m/gy-rgy', 'György')), ['link-letters']);
 });
 
 test('findName does not call it a cut when the word goes on after a sign', () => {

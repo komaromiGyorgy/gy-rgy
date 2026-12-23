@@ -1,9 +1,11 @@
 // One name set letter by letter, the way a proofreader marks it. Used by the report and the page.
 // Nothing here needs Node.
 import { align, type Cell } from '../align.ts';
-import { byId, letters, type Damage } from '../damage.ts';
-import { trace } from '../explain.ts';
-import { detail, fixLine, visible } from './text.ts';
+import { byId, type Damage } from '../damage.ts';
+import { passages } from '../explain.ts';
+import { letters } from '../letters.ts';
+import type { Verdict } from '../run.ts';
+import { detail, faults, fixLine, visible } from './text.ts';
 
 export const escape = (text: string) =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -13,9 +15,12 @@ const shown = (text: string) => escape(visible(text));
 // Hebrew, Arabic and their neighbours: set letter by letter from the left, a name would stand backwards.
 const rightToLeft = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 
+// What these make of a name has too little of its shape.
+const unlike = new Set(['slug', 'link-letters', 'link-empty', 'url-codes', 'mail-word', 'order']);
+
 /** The cells under the right letters, or null when the two have too different a shape to line up. */
 export function lineUp(right: string, seen: string, steps: string[]): Cell[] | null {
-  if (steps.some((id) => ['slug', 'url-codes', 'mail-word', 'order'].includes(id)) || rightToLeft.test(right)) return null;
+  if (steps.some((id) => unlike.has(id)) || rightToLeft.test(right)) return null;
   const cells = align(right, seen);
   const same = cells.filter((cell) => cell.right === cell.seen).length;
   // PDF text that is out of step holds other letters, not these letters broken, until the font ends the run.
@@ -32,20 +37,21 @@ export function spoken({ right, seen }: Cell): string {
   if (/^\p{Cc}+$/u.test(seen)) return `${name} came out as a control character`;
   if (seen === '\uFFFD') return `${name} came out as a replacement mark`;
   if (seen !== right && seen.normalize('NFC') === right) return `${name} came out as two characters, a letter and a separate mark`;
+  if (/^.[\u0300-\u036f]$/u.test(seen)) return `${name} came out as ${seen[0]} and a separate mark`;
   return `${name} came out as ${visible(seen)}`;
 }
 
-// A letter stored as letter and mark looks like the whole one, so the two are drawn apart.
-const drawn = ({ right, seen }: Cell) =>
-  seen !== right && seen.normalize('NFC') === right
-    ? Array.from(seen, (c) => (/\p{M}/u.test(c) ? `\u25CC${c}` : c)).join(' ')
-    : seen;
+export const broken = (cell: Cell) => !cell.fine && cell.right !== cell.seen;
 
-export const broken = (cell: Cell) => cell.right !== cell.seen;
+// A letter stored as letter and mark looks like the whole one, so the two are drawn apart.
+const drawn = (cell: Cell) =>
+  (broken(cell) && /^.[\u0300-\u036f]+$/u.test(cell.seen)
+    ? Array.from(cell.seen, (c) => (/\p{M}/u.test(c) ? `\u25CC${c}` : c)).join(' ')
+    : cell.seen);
 
 /** The inside of one cell: the letter, and if it broke, the correction above it and a caret below. */
 export function letter(cell: Cell): string {
-  if (!broken(cell)) return `<span class="got">${cell.seen === ' ' ? '&nbsp;' : shown(cell.seen)}</span>`;
+  if (!broken(cell)) return `<span class="got">${cell.seen.trim() ? shown(cell.seen) : '&nbsp;'}</span>`;
   const got = visible(cell.seen).trim() ? shown(drawn(cell)) : '&nbsp;';
   return `<span class="fix" aria-hidden="true">${cell.right === ' ' ? '\u2423' : shown(cell.right)}</span>` +
     `<span class="got" aria-hidden="true">${got}</span><span class="caret" aria-hidden="true"></span>` +
@@ -66,19 +72,20 @@ export function width(text: string): number {
 
 /** How wide the column under one letter has to be. */
 export const columnWidth = (cell: Cell) =>
-  broken(cell) ? Math.max(width(visible(drawn(cell))), width(cell.right) * 0.62, 0.55) + 0.26 : width(cell.right) + 0.04;
+  broken(cell) ? Math.max(width(visible(drawn(cell))), width(cell.right) * 0.62, 0.55) + 0.26
+    : Math.max(width(cell.right), width(cell.seen)) + 0.04;
 
 /** The fault in plain words, with the cause and the fix folded away. */
-export function explanation(right: string, seen: string, ids: string[]): string {
-  if (!ids.length) return '<p class="fault">No known damage gives this.</p>';
-  const steps: Damage[] = ids.map(byId);
-  const path = trace(right, steps, seen);
+export function explanation(right: string, seen: string, found: Verdict['steps']): string {
+  if (!found.length) return '<p class="fault">No known damage gives this.</p>';
+  const steps: Damage[] = found.map((step) => byId(step.id));
+  const texts = passages(right, steps, seen);
   const body = steps.map((step, i) => {
-    const line = path && detail(step, path[i], path[i + 1]);
+    const line = detail(step, ...texts[i]);
     const title = steps.length > 1 ? `<h3>${escape(step.title)}</h3>` : '';
     return `${title}${line ? `<p>${shown(line)}</p>` : ''}<p>${escape(step.what)}</p><p>${escape(fixLine(step))}</p>`;
   }).join('');
-  return `<p class="fault">${escape(steps.map((s) => s.title).join(', then '))}</p>` +
+  return `<p class="fault">${escape(faults(found))}</p>` +
     `<details><summary>Why, and the fix</summary>${body}</details>`;
 }
 

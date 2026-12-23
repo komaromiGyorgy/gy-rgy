@@ -1,5 +1,6 @@
 // Works backwards from what came out to the shortest chain of damages that gives it.
-import { damages, letters, type Damage } from './damage.ts';
+import { damages, type Damage } from './damage.ts';
+import { letters } from './letters.ts';
 
 export interface Explanation {
   steps: Damage[];
@@ -38,7 +39,11 @@ function forms(right: string, wanted?: string): Form[][] {
   const known = new Set([right]);
   const limit = right.length * 30;
   const one = further([{ text: right, steps: [] }], known, limit, wanted);
-  if (one.at(-1)?.text === wanted && wanted !== undefined) return [one];
+  if (wanted !== undefined && one.at(-1)?.text !== wanted) {
+    const fit = damages.find((damage) => damage.fits?.(right, wanted));
+    if (fit) one.push({ text: wanted, steps: [fit] });
+  }
+  if (wanted !== undefined && one.at(-1)?.text === wanted) return [one];
   return right.length > longForTwo ? [one] : [one, further(one, known, limit, wanted)];
 }
 
@@ -81,6 +86,9 @@ function couldGive(seen: string): Record<string, (input: string) => boolean> {
     'no-accents': () => !marked,
     'letters-dropped': leftAfterDropping,
     slug: has(/^[a-z0-9-]*$/),
+    'link-letters': has(/^[a-z0-9-]*$/),
+    'link-empty': has(/^-?$/),
+    'mark-left': has(/i\u0307/),
     'html-entities': has(/&/),
     'url-codes': has(/[%+]/),
     'json-escapes': has(/\\u/),
@@ -128,9 +136,15 @@ export function trace(right: string, steps: Damage[], seen: string): string[] | 
       const rest = walk(next, i + 1);
       if (rest) return [text, ...rest];
     }
-    return null;
+    return i === steps.length - 1 && steps[i].fits?.(text, seen) ? [text, seen] : null;
   };
   return walk(right.normalize('NFC'), 0);
+}
+
+/** What stood before and after each step. A link is read and not made again, so its faults all speak of the same two texts. */
+export function passages(right: string, steps: Damage[], seen: string): [before: string, after: string][] {
+  const texts = trace(right, steps, seen);
+  return steps.map((_, i) => (texts ? [texts[i], texts[i + 1]] : [right, seen]));
 }
 
 // NUL is what a PDF holds for a letter its font lacks, so the word goes on past it.

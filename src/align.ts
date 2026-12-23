@@ -1,9 +1,11 @@
 // Lays what came out under the right name, letter by letter.
-import { letters } from './damage.ts';
+import { letters } from './letters.ts';
 
 export interface Cell {
   right: string;
   seen: string;
+  /** Written in another way, and right all the same: a plain letter in a link. */
+  fine?: boolean;
 }
 
 /** The pairs of equal letters, as long a run of them as possible. */

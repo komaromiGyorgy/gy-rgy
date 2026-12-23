@@ -18,7 +18,12 @@ const examples: [string, string, string][] = [
   ['no-accents', 'György', 'Gyorgy'],
   ['no-accents', 'Łukasz', 'Lukasz'],
   ['letters-dropped', 'György', 'Gyrgy'],
-  ['slug', 'György', 'gy-rgy'],
+  ['no-accents', 'Guðmundur', 'Gudmundur'],
+  ['no-accents', 'Lecœur', 'Lecoeur'],
+  ['slug', 'Łukasz Wójcik', 'lukasz-wojcik'],
+  ['link-letters', 'György', 'gy-rgy'],
+  ['link-empty', '王小明', '-'],
+  ['mark-left', 'İpek Yılmaz', 'i\u0307pek yılmaz'],
   ['html-entities', 'György', 'Gy&ouml;rgy'],
   ['html-entities', 'György', 'Gy&#246;rgy'],
   ['html-entities', "O'Connor", 'O&#39;Connor'],
@@ -47,7 +52,7 @@ for (const [id, right, seen] of examples) {
 }
 
 test('every damage has an example, a title, a cause and a fix', () => {
-  assert.equal(damages.length, 20);
+  assert.equal(damages.length, 23);
   for (const damage of damages) {
     assert.ok(examples.some(([id]) => id === damage.id), `no example for ${damage.id}`);
     assert.ok(damage.title && damage.what.endsWith('.') && damage.fix.endsWith('.'), damage.id);

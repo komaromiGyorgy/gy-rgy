@@ -1,7 +1,9 @@
 // What happened, in words. Nothing here needs Node, so the report and the page use it too.
-import { central, encode, letters, western, type Damage } from '../damage.ts';
-import { trace, type Explanation } from '../explain.ts';
-import type { Result } from '../run.ts';
+import { central, encode, western, type Damage } from '../damage.ts';
+import { passages, type Explanation } from '../explain.ts';
+import { letters } from '../letters.ts';
+import { readLink, uncoded } from '../link.ts';
+import type { Result, Verdict } from '../run.ts';
 
 const utf8 = new TextEncoder();
 const hex = (number: number, width = 2) => number.toString(16).toUpperCase().padStart(width, '0');
@@ -9,23 +11,24 @@ const code = (char: string) => char.codePointAt(0)!;
 const codes = (text: string) => Array.from(text, (c) => 'U+' + hex(code(c), 4)).join(' ');
 const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
-// Characters that take no place or look like a plain space, and those that turn the text round.
-const unseen = /[\x80-\xa0\xad\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+// Characters that take no place or look like a plain space, those that turn the text round, and a second dot on an i.
+const unseen = /[\x80-\xa0\xad\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]|(?<=i)\u0307/g;
+const number = (char: string) => hex(code(char), code(char) > 0xff ? 4 : 2);
 
 /** Control characters as their picture, so that they can be read and cannot do anything, and other unseen ones as their number. */
 export function visible(text: string): string {
   return text
     .replace(/[\x00-\x1f]/g, (c) => String.fromCharCode(0x2400 + code(c)))
     .replace(/\x7f/g, '\u2421')
-    .replace(unseen, (c) => `<${hex(code(c))}>`);
+    .replace(unseen, (c) => `<${number(c)}>`);
 }
 
 /** The other way: a picture of a control character, copied from a report, is that character. */
 export function typed(text: string): string {
   return text.replace(/[\u2400-\u241f]/g, (c) => String.fromCharCode(code(c) - 0x2400)).replace(/\u2421/g, '\x7f')
-    .replace(/<([0-9A-F]{2}|[0-9A-F]{4})>/g, (all, number) => {
-      const char = String.fromCharCode(parseInt(number, 16));
-      return visible(char) === all ? char : all;
+    .replace(/<([0-9A-F]{2}|[0-9A-F]{4})>/g, (all, digits) => {
+      const char = String.fromCharCode(parseInt(digits, 16));
+      return visible(`i${char}`) === `i${all}` ? char : all;
     });
 }
 
@@ -94,6 +97,19 @@ export function detail(step: Damage, before: string, after: string): string | nu
       const became = Array.from(after)[at];
       return at < 0 ? null : `${chars[at]} (${codes(chars[at])}) became ${became} (${codes(became)}).`;
     }
+    case 'slug':
+      return 'Every letter is still there in plain form.';
+    case 'link-letters': {
+      const { lost } = readLink(before, after);
+      return `${list(lost)} ${lost.length > 1 ? 'are' : 'is'} gone. The other letters are still there.`;
+    }
+    case 'mark-left': {
+      const parted = letters(uncoded(after)).find((l) => /\p{M}/u.test(l) && !before.includes(l));
+      const [plain, mark] = parted ?? '';
+      const from = letters(before).find((l) => l.toLowerCase().normalize('NFD') === parted?.toLowerCase().normalize('NFD'));
+      if (!mark || !from) return null;
+      return `${from} became ${plain} and a separate mark, ${codes(mark)}. It looks like one letter, but an address then holds ${encodeURIComponent(mark)}.`;
+    }
     case 'cut': {
       const left = letters(after.replace(/\uFFFD$/, '')).length;
       const half = after.endsWith('\uFFFD') ? ', and the next one is cut in half' : '';
@@ -114,16 +130,20 @@ export const fixLine = (step: Damage) => `Fix: ${step.fix[0].toLowerCase()}${ste
 export function why(right: string, found: Explanation | null): string {
   if (!found) return 'No known damage gives this. It may be a typing mistake.';
   if (!found.steps.length) return 'Nothing happened. The name came out whole.';
-  const path = trace(right, found.steps, found.seen)!;
+  const texts = passages(right, found.steps, found.seen);
   return found.steps.map((step, i) => {
-    const line = detail(step, path[i], path[i + 1]);
+    const line = detail(step, ...texts[i]);
     return [`${i ? 'Then: ' : ''}${step.title}.`, line && visible(line), step.what, fixLine(step)]
       .filter(Boolean).join('\n');
   }).join('\n\n');
 }
 
-/** A name came out whole when every stop read it letter for letter. */
-export const whole = (result: Result) => result.stops.every((stop) => stop.seen === result.person.name);
+/** A name came out whole when nothing was wrong with it at any stop. */
+export const whole = (result: Result) => result.stops.every((stop) => stop.whole);
+
+/** The faults in a few words, with the letters a link lost. */
+export const faults = (steps: Verdict['steps']): string =>
+  steps.map(({ title, letters }) => (letters ? `${title}: ${letters.join(', ')}` : title)).join(', then ') || 'no known damage gives this';
 
 export function headline(results: Result[]): string {
   return `${results.filter(whole).length} of ${results.length} ${results.length === 1 ? 'name' : 'names'} came out whole`;
@@ -134,7 +154,7 @@ const columns = (text: string, width: number) => text + ' '.repeat(Math.max(2, w
 /** The answer of `gy-rgy run`: each name with the stops that broke it, then each fault once with its fix. */
 export function report(results: Result[], damages: Damage[]): string {
   const out = [headline(results) + '.'];
-  const faults = new Map<string, { stop: string; step: string; names: number }>();
+  const toFix = new Map<string, { stop: string; step: string; names: number }>();
   const notes = new Map<string, { first: string; names: number }>();
   const titles = results.flatMap((r) => r.stops.map((s) => s.title.length));
   const stopWidth = Math.max(0, ...titles) + 2;
@@ -145,20 +165,20 @@ export function report(results: Result[], damages: Damage[]): string {
         const known = notes.get(stop.title) ?? { first: note, names: 0 };
         notes.set(stop.title, { ...known, names: known.names + 1 });
       }
-      if (stop.seen === result.person.name) continue;
+      if (stop.whole) continue;
       for (const { id } of stop.steps) {
-        const fault = faults.get(`${stop.title}\n${id}`) ?? { stop: stop.title, step: id, names: 0 };
-        faults.set(`${stop.title}\n${id}`, { ...fault, names: fault.names + 1 });
+        const fault = toFix.get(`${stop.title}\n${id}`) ?? { stop: stop.title, step: id, names: 0 };
+        toFix.set(`${stop.title}\n${id}`, { ...fault, names: fault.names + 1 });
       }
       const said = stop.error ? `could not be read: ${stop.error}`
         : stop.seen === null ? 'not found'
-        : columns(visible(stop.seen), 24) + (stop.steps.map((s) => s.title).join(', then ') || 'no known damage gives this');
+        : columns(visible(stop.seen) || '(empty)', 24) + faults(stop.steps);
       lines.push(`  ${columns(stop.title, stopWidth)}${said}`);
     }
     out.push('', visible(result.person.name) + (lines.length ? '' : '  whole at every stop'), ...lines);
   }
-  if (faults.size) out.push('', 'What to fix');
-  for (const fault of faults.values()) {
+  if (toFix.size) out.push('', 'What to fix');
+  for (const fault of toFix.values()) {
     const damage = damages.find((d) => d.id === fault.step)!;
     const count = `${fault.names} ${fault.names === 1 ? 'name' : 'names'}`;
     out.push(`  ${fault.stop}: ${damage.title} (${count})`, `    ${fixLine(damage)}`);

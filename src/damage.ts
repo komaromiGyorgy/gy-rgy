@@ -1,4 +1,6 @@
 // The catalogue of ways software damages text. Nothing here needs Node, so it also runs in a browser.
+import { dropMarks, transliterate } from './letters.ts';
+import { readLink } from './link.ts';
 
 export interface Damage {
   id: string;
@@ -7,6 +9,8 @@ export interface Damage {
   fix: string;
   /** Every variant of the damage on this text. Empty when it changes nothing. */
   apply(text: string): string[];
+  /** Whether it can turn `text` into `seen`, for a damage with more variants than `apply` can list. */
+  fits?(text: string, seen: string): boolean;
 }
 
 const utf8 = new TextEncoder();
@@ -46,16 +50,6 @@ const hex = (number: number, width = 2): string => number.toString(16).toUpperCa
 const isAscii = (char: string): boolean => char.codePointAt(0)! < 128;
 const hasNonAscii = (text: string): boolean => /[^\x00-\x7f]/.test(text);
 const known = [isAscii, (c: string) => western.bytes.has(c), (c: string) => central.bytes.has(c)];
-
-const segmenter = new Intl.Segmenter('und', { granularity: 'grapheme' });
-export const letters = (text: string): string[] => Array.from(segmenter.segment(text), (part) => part.segment);
-
-const dropMarks = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
-
-const plain: Record<string, string> = {
-  ł: 'l', Ł: 'L', ø: 'o', Ø: 'O', đ: 'd', Đ: 'D', ß: 'ss', þ: 'th', Þ: 'Th', ı: 'i', æ: 'ae', Æ: 'Ae',
-};
-const transliterate = (text: string): string => dropMarks(text).replace(/[łŁøØđĐßþÞıæÆ]/g, (c) => plain[c]);
 
 const marks: Record<string, string> = {
   '\u0300': 'grave', '\u0301': 'acute', '\u0302': 'circ', '\u0303': 'tilde', '\u0304': 'macr', '\u0306': 'breve',
@@ -163,13 +157,48 @@ function reorder(text: string): string[] {
   });
 }
 
+interface Slug {
+  text: string;
+  left: 'all' | 'some' | 'none';
+}
+
+let slugsOf: { text: string; made: Slug[] } = { text: '', made: [] };
+
+/** The links that code makes of a text: from its letters as they are, without their marks, or written plainly. */
+function slugs(text: string): Slug[] {
+  if (slugsOf.text === text) return slugsOf.made;
+  const made = [text, dropMarks(text), transliterate(text)].flatMap((base): Slug[] => {
+    const low = base.toLowerCase();
+    const slug = low.replace(/[^a-z0-9]+/g, '-');
+    // Only the capitals are gone: that needs no link to explain it.
+    if (slug === text.toLowerCase()) return [];
+    const left = !/[a-z0-9]/.test(slug) ? 'none' : /(?![\x00-\x7f])[\p{L}\p{N}]/u.test(low) ? 'some' : 'all';
+    return [{ text: slug, left }, { text: slug.replace(/^-|-$/g, ''), left }];
+  });
+  slugsOf = { text, made };
+  return made;
+}
+const slugsWith = (left: Slug['left']) => (text: string) =>
+  slugs(text).filter((slug) => slug.left === left).map((slug) => slug.text);
+
+/** Whether a word that looks like a link was made from the name, however that was done, and with which fault. */
+const fitsAs = (fault: 'slug' | 'link-letters' | 'mark-left') => (name: string, seen: string): boolean => {
+  if (name.length > 200 || seen.length > name.length * 4 + 20) return false;
+  if (seen !== seen.toLowerCase() || !/^[\p{L}\p{M}\p{N}]*[-_.][\p{L}\p{M}\p{N}_.-]*$/u.test(seen)) return false;
+  const { kept, lost, marks, strange, turned } = readLink(name, seen);
+  if (!kept || strange || turned) return false;
+  return fault === (lost.length ? 'link-letters' : marks.length ? 'mark-left' : 'slug');
+};
+
 // These change nothing in plain ASCII. Saying so at once keeps the search quick.
 const asciiSafe = new Set(['utf8-as-1252', 'utf8-as-1250', '1250-as-1252', 'not-utf8', 'question-marks', 'low-byte',
-  'hex-shift', 'no-accents', 'letters-dropped', 'mail-word', 'quoted-printable', 'decomposed', 'cedilla']);
+  'hex-shift', 'no-accents', 'letters-dropped', 'link-letters', 'link-empty', 'mark-left', 'mail-word', 'quoted-printable',
+  'decomposed', 'cedilla']);
 
-function damage(id: string, title: string, what: string, fix: string, variants: (text: string) => (string | null)[]): Damage {
+function damage(id: string, title: string, what: string, fix: string, variants: (text: string) => (string | null)[],
+  fits?: Damage['fits']): Damage {
   return {
-    id, title, what, fix,
+    id, title, what, fix, fits,
     apply: (text) => (asciiSafe.has(id) && !hasNonAscii(text) ? []
       : [...new Set(variants(text))].filter((v): v is string => v !== null && v !== text)),
   };
@@ -226,13 +255,21 @@ export const damages: Damage[] = [
     'Do not filter names. If you must, match letters with \\p{L} and \\p{M} and the u flag, and let spaces, hyphens and apostrophes through.',
     (text) => known.map((has) => Array.from(text).filter(has).join(''))),
   damage('slug', 'Turned into a link',
-    'The name was made into part of a link. What is not a to z or a digit became a hyphen, sometimes after the marks were removed.',
+    'The name was made into part of a link: small letters without marks, and a hyphen for everything in between.',
     'Never show a slug as the name. Keep the real name next to the link.',
-    (text) => [text, dropMarks(text), transliterate(text)].flatMap((base) => {
-      const slug = base.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      // Only the capitals are gone: that needs no link to explain it.
-      return slug === text.toLowerCase() ? [] : [slug, slug.replace(/^-|-$/g, '')];
-    })),
+    slugsWith('all'), fitsAs('slug')),
+  damage('link-letters', 'Letters lost in a link',
+    'The code that makes the link keeps a to z and throws the rest away. Taking the marks off first saves á and ö, but not ł, ø, đ, ß, þ, ð, æ, œ and ı: those are letters of their own, with no mark to take off.',
+    "Write ł as l, ß as ss and þ as th first, then take the marks off with normalize('NFD') and /\\p{M}/gu, and only then replace the rest.",
+    slugsWith('some'), fitsAs('link-letters')),
+  damage('link-empty', 'Nothing of the name is left in the link',
+    'The code that makes the link keeps a to z and throws the rest away. Of a name in another alphabet nothing is left, or only a stand-in such as member. A spelling in Latin letters, such as wang-xiao-ming, is fine, but gy-rgy cannot tell it from a stand-in.',
+    'Let the letters of every alphabet through, with \\p{L} and \\p{N} instead of a-z: an address can hold them. Or spell the name in Latin letters first.',
+    slugsWith('none')),
+  damage('mark-left', 'A mark stayed behind',
+    'toLowerCase() turns İ into two characters, an i and a dot above it. Code that never takes marks off, or looks at one character at a time, leaves the dot in. The text looks right and is not equal to the same text without the dot.',
+    "Change to lower case first, then take the marks off the whole text: text.toLowerCase().normalize('NFD').replace(/\\p{M}/gu, ''). Show a name as it was typed.",
+    (text) => (text.includes('İ') ? [text.toLowerCase()] : []), fitsAs('mark-left')),
   damage('html-entities', 'HTML codes shown as text',
     'The text was escaped for HTML twice, or escaped and then shown somewhere that is not HTML, such as a mail subject, a CSV file or a PDF.',
     'Store the plain name. Escape it once, only while writing HTML.',

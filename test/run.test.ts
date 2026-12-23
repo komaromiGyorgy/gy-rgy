@@ -58,7 +58,7 @@ describe('the demo, with a real browser', () => {
       for (const stop of result.stops) {
         const where = `${result.person.name} at ${stop.title}: ${JSON.stringify(stop.seen)}`;
         assert.ok(stop.seen !== null, where);
-        assert.ok(stop.seen === result.person.name || stop.steps.length > 0, where);
+        assert.ok(stop.whole || stop.steps.length > 0, where);
       }
     }
   });
@@ -66,19 +66,20 @@ describe('the demo, with a real browser', () => {
   const expected: [string, string, string[], string][] = [
     ['Komáromi György', 'Sign-up form', [], 'Komáromi György'],
     ['Komáromi György', 'Member API', [], 'Komáromi György'],
-    ['Komáromi György', 'Profile link', ['slug'], 'kom-romi-gy-rgy'],
+    ['Komáromi György', 'Profile link', ['link-letters'], 'kom-romi-gy-rgy'],
     ['Komáromi György', 'Welcome e-mail', [], 'Komáromi György'],
     ['Komáromi György', 'Member list (CSV)', [], 'Komáromi György'],
     ['Komáromi György', 'Badge (PDF)', [], 'Komáromi György'],
     ['Erdős Győző', 'Sign-up form', [], 'Erdős Győző'],
     ['Erdős Győző', 'Member API', [], 'Erdős Győző'],
-    ['Erdős Győző', 'Profile link', ['slug'], 'erd-s-gy-z-'],
+    ['Erdős Győző', 'Profile link', ['link-letters'], 'erd-s-gy-z-'],
     ['Erdős Győző', 'Welcome e-mail', ['low-byte'], 'ErdQs GyQzQ'],
     ['Erdős Győző', 'Member list (CSV)', [], 'Erdős Győző'],
     ['Erdős Győző', 'Badge (PDF)', ['hex-shift'], 'Erd 2 w‘Qz'],
     ['Ștefan Țurcanu', 'Sign-up form', [], 'Ștefan Țurcanu'],
     ['Ștefan Țurcanu', 'Member API', [], 'Ștefan Țurcanu'],
-    ['Ștefan Țurcanu', 'Profile link', ['slug'], '-tefan-urcanu'],
+    ['Ștefan Țurcanu', 'Profile link', ['link-letters'], '-tefan-urcanu'],
+    ['Annelies van der Berg', 'Profile link', [], 'annelies-van-der-berg'],
     ['Ștefan Țurcanu', 'Welcome e-mail', ['low-byte'], '\x18tefan \x1Aurcanu'],
     ['Ștefan Țurcanu', 'Member list (CSV)', [], 'Ștefan Țurcanu'],
     ['Ștefan Țurcanu', 'Badge (PDF)', ['hex-shift'], '!‡FV`an !§W&6 àu'],
@@ -102,7 +103,7 @@ test('npm run demo starts the app, prints the result and stops', async () => {
   const before = readdirSync(join(root, '.tmp')).filter((f) => f.startsWith('demo-'));
   const { code, out, err } = await node(['demo/run.ts']);
   assert.equal(code, 0, err);
-  assert.match(out, /^0 of 12 names came out whole\.\n/);
+  assert.match(out, /^1 of 12 names came out whole\.\n/);
   assert.match(out, /Welcome e-mail +ErdQs GyQzQ +Only the low byte was kept/);
   assert.match(out, /Badge \(PDF\) +Erd 2 w‘Qz +A letter too big for a built-in PDF font/);
   assert.match(out, /␘tefan ␚urcanu/);

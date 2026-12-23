@@ -11,22 +11,21 @@ The demo is a small membership app with four ordinary mistakes in it. This is wh
 
 ```text
 $ npm run demo -- --names "Komáromi György,Erdős Győző,Annelies van der Berg"
-0 of 3 names came out whole.
+1 of 3 names came out whole.
 
 Komáromi György
-  Profile link       kom-romi-gy-rgy         Turned into a link
+  Profile link       kom-romi-gy-rgy         Letters lost in a link: á, ö
 
 Erdős Győző
-  Profile link       erd-s-gy-z-             Turned into a link
+  Profile link       erd-s-gy-z-             Letters lost in a link: ő
   Welcome e-mail     ErdQs GyQzQ             Only the low byte was kept
   Badge (PDF)        Erd 2 w‘Qz              A letter too big for a built-in PDF font
 
-Annelies van der Berg
-  Profile link       annelies-van-der-berg   Turned into a link
+Annelies van der Berg  whole at every stop
 
 What to fix
-  Profile link: Turned into a link (3 names)
-    Fix: never show a slug as the name. Keep the real name next to the link.
+  Profile link: Letters lost in a link (2 names)
+    Fix: write ł as l, ß as ss and þ as th first, then take the marks off with normalize('NFD') and /\p{M}/gu, and only then replace the rest.
   Welcome e-mail: Only the low byte was kept (1 name)
     Fix: write UTF-8, and say UTF-8 where the text is read.
   Badge (PDF): A letter too big for a built-in PDF font (1 name)
@@ -36,8 +35,7 @@ Notes
   Member list (CSV): Excel on a Hungarian Windows opens this as KomĂˇromi GyĂ¶rgy, because the file has no byte order mark. The same goes for 1 more.
 ```
 
-A link made from a name counts as changed, because the link is not the name. That is why Annelies van der Berg is listed: no letter is lost, and every other stop has the name whole.
-It is also why `npm run demo`, with all twelve, says that 0 of 12 names came out whole: the demo makes a link from every name.
+A link may be written plainly, so `annelies-van-der-berg` is whole. It is damaged when a letter is lost on the way.
 
 With `--html report.html` gy-rgy also writes the page in the picture, which sets each name letter by letter, once for every stop. Black is what the software printed, blue is the correction.
 A character that cannot be seen is shown as a small picture of its name or as its number, such as `<AD>`.
@@ -86,7 +84,7 @@ In the cloned repository, type `node dist/cli.js` for `gy-rgy`. In your own proj
 A config file says where a name goes. This is the demo's, shortened. Save it as `gy-rgy.config.js` in an ES module project.
 
 ```js
-import { csv, form, json, mail, page, pdf } from 'gy-rgy';
+import { csv, form, json, link, mail, pdf } from 'gy-rgy';
 
 const member = (p) => `email=${encodeURIComponent(p.email)}`;
 
@@ -100,7 +98,7 @@ export default {
       read: '#member-name',
     }),
     json('Member API', { path: (p) => `/api/member?${member(p)}`, pick: (data) => data.name }),
-    page('Profile link', { path: (p) => `/member?${member(p)}`, pick: '#profile-link' }),
+    link('Profile link', { path: (p) => `/member?${member(p)}`, pick: '#profile-link' }),
     mail('Welcome e-mail', { file: (p) => `mail/${p.email}.eml` }),
     csv('Member list (CSV)', { path: '/members.csv' }),
     pdf('Badge (PDF)', { path: (p) => `/badge.pdf?${member(p)}` }),
@@ -122,6 +120,7 @@ Stops run in the order given, one person at a time, so a later stop can read wha
 | `form(title, { path, fill, submit, read })` | Fills a form in Chromium, sends it, and reads the element `read`, or the whole page. |
 | `json(title, { path, pick })` | A JSON answer. Without `pick`, its `name`, or every string in it. |
 | `page(title, { path, pick })` | HTML as sent, without running scripts. `pick` is a tag, `#id` or `.class`. |
+| `link(title, { path, pick })` | A link made from the name, on a page. Plain letters are right in it, lost ones are not. An `<a>` with other words on it is read by its address. |
 | `mail(title, { file, part })` | An `.eml` file: `body`, `subject` or `to`. It waits five seconds for the file. |
 | `csv(title, { path })` or `csv(title, { file })` | The row with the person's address. It also warns when there is no byte order mark. |
 | `pdf(title, { path })` | The text inside a PDF, put back in reading order. |
@@ -157,7 +156,10 @@ The byte tables are not typed in: they are what `TextDecoder` says about each of
 | A letter too big for a built-in PDF font | `Győző` | `Gy ¡Q` | PDFKit with Helvetica, Times or Courier |
 | Accents removed | `Łukasz` | `Lukasz` | Folding for search, saved as the name |
 | Unknown letters deleted | `György` | `Gyrgy` | An input filter such as `[^a-zA-Z]` |
-| Turned into a link | `György` | `gy-rgy` | A slug function |
+| Turned into a link | `Łukasz Wójcik` | `lukasz-wojcik` | A slug shown as the name |
+| Letters lost in a link | `György` | `gy-rgy` | A slug function that knows only a to z |
+| Nothing of the name is left in the link | `王小明` | `-` | The same, with a name in another alphabet |
+| A mark stayed behind | `İpek` | `i̇pek` (a separate dot on the i) | `toLowerCase()`, which makes two characters of İ |
 | HTML codes shown as text | `György` | `Gy&ouml;rgy` | Escaped twice, or escaped outside HTML |
 | Link codes shown as text | `György` | `Gy%C3%B6rgy` | A value never decoded |
 | JSON codes shown as text | `György` | `Gy\u00f6rgy` | JSON cut up with string functions |
@@ -178,7 +180,7 @@ The byte tables are not typed in: they are what `TextDecoder` says about each of
 - It cannot sign in. The stops that come with it send no cookies or headers, and each `form` starts with a fresh browser page.
 - `form` types into fields. It does not choose from lists or tick boxes.
 - Mail is read from `.eml` files. It does not receive mail itself.
-- A link is judged like any other place, so `annelies-van-der-berg` counts as changed.
+- It does not know how a name in another alphabet is spelled in Latin letters. The link `wang-xiao-ming` counts as one with nothing left of 王小明.
 - In a whole page or file, an address, a link or a heading in capitals made from the name counts as a damaged copy, even if a whole copy stands beside it.
 - The byte order mark warning is worked out from the bytes. It has not been compared with Excel itself.
 - Names longer than 60 characters are explained with two steps at most, longer than 200 with one.

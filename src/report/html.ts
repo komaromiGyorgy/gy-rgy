@@ -1,5 +1,6 @@
 // The report: every name once for every stop, letter under letter, so that a fault shows as a wide column.
-import { letters } from '../damage.ts';
+import { letters } from '../letters.ts';
+import { readLink } from '../link.ts';
 import type { Result } from '../run.ts';
 import { broken, columnWidth, escape, explanation, letter, letterStyles, lineUp, width } from './row.ts';
 import { headline, visible } from './text.ts';
@@ -45,25 +46,29 @@ function block(result: Result, number: number): string {
   const right = letters(name);
   const widths = right.map((l) => width(l) + 0.04);
   const rows = result.stops.map((stop) => {
-    const whole = stop.seen === name;
-    const ids = stop.steps.map((s) => s.id);
+    const { whole } = stop;
     const notes = stop.notes.filter((n) => n !== 'not found').map((n) => `<p class="note">${escape(visible(n))}</p>`).join('');
-    const cells = stop.seen === null ? null : lineUp(name, stop.seen, ids);
+    const cells = stop.seen === null ? null : stop.link ? readLink(name, stop.seen).cells
+      : lineUp(name, stop.seen, stop.steps.map((s) => s.id));
     let middle: string;
     let say: string;
     if (stop.seen === null) {
       middle = `<td role="cell" class="one none">${stop.error ? `Could not be read: ${escape(visible(stop.error))}` : 'Not found'}</td>`;
       say = '';
     } else {
-      if (cells) {
+      const seen = `<span translate="no">${escape(visible(stop.seen))}</span>`;
+      if (!stop.seen) {
+        middle = '<td role="cell" class="one none">Empty</td>';
+      } else if (cells) {
         cells.forEach((cell, i) => (widths[i] = Math.max(widths[i], columnWidth(cell))));
         middle = cells.map((cell) =>
           `<td role="cell" class="l${broken(cell) ? ' x' : ''}" translate="no">${letter(cell)}</td>`).join('');
       } else {
         middle = `<td role="cell" class="one text" translate="no">${escape(visible(stop.seen))}</td>`;
       }
-      say = whole ? '<span class="sr">Came out whole.</span>'
-        : `<span class="sr">Came out as <span translate="no">${escape(visible(stop.seen))}</span>.</span>${explanation(name, stop.seen, ids)}`;
+      say = !whole ? `<span class="sr">Came out as ${seen}.</span>${explanation(name, stop.seen, stop.steps)}`
+        : stop.seen === name ? '<span class="sr">Came out whole.</span>'
+        : `<span class="sr">Came out as ${seen}, with every letter still there.</span>`;
     }
     const kind = [whole ? 'whole' : 'hurt', cells ? 'aligned' : ''].join(' ').trim();
     return `<tr role="row" class="${kind}"><th role="rowheader" scope="row">${escape(stop.title)}</th>${middle}` +

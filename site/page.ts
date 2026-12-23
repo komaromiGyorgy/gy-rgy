@@ -1,6 +1,6 @@
 // The page: two fields, and the answer under them.
 import { byId } from '../src/damage.ts';
-import { explain, trace } from '../src/explain.ts';
+import { explain, passages } from '../src/explain.ts';
 import { broken, columnWidth, escape, letter, lineUp, spoken, width } from '../src/report/row.ts';
 import { detail, fixLine, typed, visible } from '../src/report/text.ts';
 
@@ -33,9 +33,9 @@ function answer(): void {
   // The letters shrink to fit one line, down to a size that can still be read. Past that they wrap.
   const units = cells ? Math.min(cells.reduce((sum, cell) => sum + columnWidth(cell), 0), 24) : width(came);
 
-  const path = trace(name, found.steps, came)!;
+  const texts = passages(name, found.steps, came);
   const reasons = ids.map(byId).map((step, i) => {
-    const line = detail(step, path[i], path[i + 1]);
+    const line = detail(step, ...texts[i]);
     return (ids.length > 1 ? `<h2>${escape(step.title)}</h2>` : '') +
       (line ? `<p>${escape(visible(line))}</p>` : '') + `<p>${escape(step.what)}</p><p>${escape(fixLine(step))}</p>`;
   }).join('');

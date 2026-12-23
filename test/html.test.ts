@@ -28,8 +28,8 @@ function tried(who: Person): Result {
       stop('Welcome e-mail', bad(name, 'mail-word')),
       stop('Member list (CSV)', bad(name, 'letters-dropped')),
       stop('Badge (PDF)', bad(name, 'hex-shift')),
-      { title: 'Old system', seen: null, steps: [], notes: ['not found'] },
-      { title: 'Partner feed', seen: null, steps: [], notes: [], error: 'HTTP 500 from /a-rather-long-path/without-any-break-in-it-at-all' },
+      { title: 'Old system', seen: null, whole: false, steps: [], notes: ['not found'] },
+      { title: 'Partner feed', seen: null, whole: false, steps: [], notes: [], error: 'HTTP 500 from /a-rather-long-path/without-any-break-in-it-at-all' },
     ],
   };
 }
@@ -41,7 +41,7 @@ const report = html(results);
 
 test('the first line says how many names came out whole', () => {
   assert.match(report, /<h1>0 of 13 names came out whole<\/h1>/);
-  const fine = { person: people[0], stops: [{ title: 'API', seen: people[0].name, steps: [], notes: [] }] };
+  const fine = { person: people[0], stops: [{ title: 'API', seen: people[0].name, whole: true, steps: [], notes: [] }] };
   assert.match(html([fine]), /<h1>1 of 1 name came out whole<\/h1>/);
 });
 
